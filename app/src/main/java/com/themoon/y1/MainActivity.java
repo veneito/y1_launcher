@@ -5120,13 +5120,9 @@ public class MainActivity extends Activity {
                                         Bitmap bmp = previewArtBmp;
                                         ivMenuPreview.setImageBitmap(bmp);
                                     } catch (Exception e) {
-                                        ivMenuPreview.setImageBitmap(ThemeManager.getCustomIcon(
-                                                "icon_default_album.png", MainActivity.this, R.drawable.default_album));
                                         ivMenuPreview.setImageResource(R.drawable.default_album); // 에러 시 사각형 앨범
                                     }
                                 } else {
-                                    ivMenuPreview.setImageBitmap(ThemeManager.getCustomIcon("icon_default_album.png",
-                                            MainActivity.this, R.drawable.default_album));
                                     ivMenuPreview.setImageResource(R.drawable.default_album); // 이미지가 없으면 사각형 앨범
                                 }
 
