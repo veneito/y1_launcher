@@ -696,6 +696,8 @@ public class MainActivity extends Activity {
 
     // 💡 마지막으로 재생된 앨범 아트를 기억하는 변수
     public byte[] lastAlbumArtBytes = null;
+    private byte[] previewArtBytes;
+    private Bitmap previewArtBmp;
     // 💡 이퀄라이저 관련 변수 추가
     public Equalizer equalizer;
     public List<String> eqPresetNames = new ArrayList<String>();
@@ -5108,10 +5110,14 @@ public class MainActivity extends Activity {
                             else {
                                 if (lastAlbumArtBytes != null && lastAlbumArtBytes.length > 0) {
                                     try {
-                                        BitmapFactory.Options opts = new BitmapFactory.Options();
-                                        opts.inSampleSize = 2;
-                                        Bitmap bmp = BitmapFactory
-                                                .decodeByteArray(lastAlbumArtBytes, 0, lastAlbumArtBytes.length, opts);
+                                        if (previewArtBytes != lastAlbumArtBytes) { // fork: decode once per song, not on every wheel step (GC stutter)
+                                            BitmapFactory.Options opts = new BitmapFactory.Options();
+                                            opts.inSampleSize = 2;
+                                            previewArtBmp = BitmapFactory
+                                                    .decodeByteArray(lastAlbumArtBytes, 0, lastAlbumArtBytes.length, opts);
+                                            previewArtBytes = lastAlbumArtBytes;
+                                        }
+                                        Bitmap bmp = previewArtBmp;
                                         ivMenuPreview.setImageBitmap(bmp);
                                     } catch (Exception e) {
                                         ivMenuPreview.setImageBitmap(ThemeManager.getCustomIcon(
