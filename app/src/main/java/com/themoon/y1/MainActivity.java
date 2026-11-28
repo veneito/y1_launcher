@@ -393,9 +393,52 @@ public class MainActivity extends Activity {
     public static List<String> splitArtists(String artist) {
         List<String> out = new ArrayList<>();
         if (artist == null) return out;
-        for (String s : ARTIST_SEP.split(artist)) { s = s.trim(); if (!s.isEmpty() && !out.contains(s)) out.add(s); }
+        for (String s : rawSplitArtists(artist)) { s = canonicalArtist(s); if (!out.contains(s)) out.add(s); }
         if (out.isEmpty()) out.add(artist);
         return out;
+    }
+
+    private static List<String> rawSplitArtists(String artist) {
+        List<String> out = new ArrayList<>();
+        for (String s : ARTIST_SEP.split(artist)) { s = s.trim(); if (!s.isEmpty()) out.add(s); }
+        return out;
+    }
+
+    // Fork: one name per artist whatever the tag's case or spacing ("EYEDRESS" = "Eyedress", "EthanUno" = "Ethan Uno").
+    // Shows the spelling used on most songs, preferring one that isn't all caps on a tie. Rebuilt when the library changes.
+    private static java.util.HashMap<String, String> artistNames;
+    private static int artistNamesSize = -1;
+    private static String artistKey(String s) {
+        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\s\\p{Punct}]", "");
+    }
+    private static synchronized String canonicalArtist(String s) {
+        if (artistNames == null || artistNamesSize != customLibrary.size()) {
+            java.util.HashMap<String, java.util.HashMap<String, Integer>> seen = new java.util.HashMap<>();
+            for (SongItem song : new ArrayList<>(customLibrary)) {
+                if (song.artist == null) continue;
+                for (String part : rawSplitArtists(song.artist)) {
+                    String k = artistKey(part);
+                    java.util.HashMap<String, Integer> v = seen.get(k);
+                    if (v == null) seen.put(k, v = new java.util.HashMap<>());
+                    Integer n = v.get(part);
+                    v.put(part, n == null ? 1 : n + 1);
+                }
+            }
+            java.util.HashMap<String, String> m = new java.util.HashMap<>();
+            for (java.util.Map.Entry<String, java.util.HashMap<String, Integer>> e : seen.entrySet()) {
+                String best = null; int bestN = -1;
+                for (java.util.Map.Entry<String, Integer> c : e.getValue().entrySet()) {
+                    int n = c.getValue() * 2 + (c.getKey().equals(c.getKey().toUpperCase()) ? 0 : 1);
+                    if (n > bestN) { best = c.getKey(); bestN = n; }
+                }
+                m.put(e.getKey(), best);
+            }
+            artistNames = m;
+            artistNamesSize = customLibrary.size();
+        }
+        String k = artistKey(s);
+        String c = k.isEmpty() ? null : artistNames.get(k);
+        return c != null ? c : s;
     }
     public static boolean hasArtist(String artist, String name) {
         return artist != null && (artist.equals(name) || splitArtists(artist).contains(name));
