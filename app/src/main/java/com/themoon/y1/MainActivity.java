@@ -419,7 +419,12 @@ public class MainActivity extends Activity {
     private static java.util.HashMap<String, String> artistNames;
     private static int artistNamesSize = -1;
     private static String artistKey(String s) {
-        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\s\\p{Punct}]", "");
+        StringBuilder b = new StringBuilder(s.length()); // plain loop: a regex per name was slow on the Y1's CPU
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isLetterOrDigit(c)) b.append(Character.toLowerCase(c));
+        }
+        return b.toString();
     }
     private static synchronized String canonicalArtist(String s) {
         if (artistNames == null || artistNamesSize != customLibrary.size()) {
