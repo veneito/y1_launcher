@@ -369,6 +369,20 @@ public class SettingsMenuManager {
         });
         main.containerSettingsItems.addView(btnLoopScrollToggle);
 
+        // Fork: blurred album art behind every screen, not just Now Playing
+        final LinearLayout btnAmbient = createSettingRow(t("Ambient Background"), main.prefs.getBoolean("ambient_everywhere", false) ? t("ON") : t("OFF"));
+        btnAmbient.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                clickFeedback();
+                boolean on = !main.prefs.getBoolean("ambient_everywhere", false);
+                try { main.prefs.edit().putBoolean("ambient_everywhere", on).commit(); } catch (Exception e) {}
+                ((TextView) btnAmbient.getChildAt(1)).setText(on ? t("ON") : t("OFF"));
+                main.updateMainMenuBackground();
+            }
+        });
+        main.containerSettingsItems.addView(btnAmbient);
+
         // Fork: album art corner rounding (issue #39); each click steps to the next size
         final LinearLayout btnArtCorners = createSettingRow(t("Album Art Corners"), t(main.ART_CORNER_NAMES[main.artCornerLevel()]));
         btnArtCorners.setOnClickListener(new View.OnClickListener() {

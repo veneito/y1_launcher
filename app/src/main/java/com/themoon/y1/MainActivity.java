@@ -386,6 +386,20 @@ public class MainActivity extends Activity {
     private List<String> currentScrollIndexList = new ArrayList<>();
     private long lastWheelTime = 0;
     private int wheelFastCount = 0;
+    // Fork: multi-artist tags ("A; B", "A / B", "A feat. B") count for each artist.
+    // Commas and "&" are left alone so names like "Tyler, The Creator" stay whole.
+    private static final java.util.regex.Pattern ARTIST_SEP = java.util.regex.Pattern.compile(
+            "\\s*;\\s*|\\s+/\\s+|\\s+(?:feat\\.?|ft\\.|featuring)\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    public static List<String> splitArtists(String artist) {
+        List<String> out = new ArrayList<>();
+        if (artist == null) return out;
+        for (String s : ARTIST_SEP.split(artist)) { s = s.trim(); if (!s.isEmpty() && !out.contains(s)) out.add(s); }
+        if (out.isEmpty()) out.add(artist);
+        return out;
+    }
+    public static boolean hasArtist(String artist, String name) {
+        return artist != null && (artist.equals(name) || splitArtists(artist).contains(name));
+    }
     // Fork: album art corner rounding (issue #39), stored as an index into ART_CORNERS (dp)
     public static final int[] ART_CORNERS = {0, 6, 12, 20, 32};
     public static final String[] ART_CORNER_NAMES = {"Off", "Small", "Medium", "Large", "Max"};
@@ -4826,6 +4840,8 @@ public class MainActivity extends Activity {
             String savedBgPath = prefs.getString("bg_path", null);
             ThemeManager.ThemeData currentTheme = ThemeManager.getCurrentTheme();
 
+            // Fork: "Ambient Background" setting: album-art blur on every screen, skipping theme/custom backgrounds
+            if (prefs.getBoolean("ambient_everywhere", false)) savedBgPath = "";
             // 🚀 1. 테마 기본 배경 고정 모드 ("THEME_DEFAULT")
             // Fork: also when no background was ever chosen, so a theme's own background beats the album blur
             if (savedBgPath == null || "THEME_DEFAULT".equals(savedBgPath)) {
@@ -8773,7 +8789,7 @@ public class MainActivity extends Activity {
             else if (type.equals("YEAR")) val = song.year;
             else if (type.equals("GENRE")) val = song.genre;
             else if (type.equals("ARTIST_ALBUM")) {
-                if (song.artist.equals(artistForAlbumFilter)) val = song.album; else continue;
+                if (hasArtist(song.artist, artistForAlbumFilter)) val = song.album; else continue;
             }
             // 🚀 [신규 장착] 연도/장르 필터링 로직 추가!
             else if (type.equals("YEAR_ARTIST")) {
@@ -8781,11 +8797,13 @@ public class MainActivity extends Activity {
             } else if (type.equals("GENRE_ARTIST")) {
                 if (song.genre.equals(yearOrGenreFilter)) val = song.artist; else continue;
             } else if (type.equals("YEAR_ARTIST_ALBUM")) {
-                if (song.year.equals(yearOrGenreFilter) && song.artist.equals(artistForAlbumFilter)) val = song.album; else continue;
+                if (song.year.equals(yearOrGenreFilter) && hasArtist(song.artist, artistForAlbumFilter)) val = song.album; else continue;
             } else if (type.equals("GENRE_ARTIST_ALBUM")) {
-                if (song.genre.equals(yearOrGenreFilter) && song.artist.equals(artistForAlbumFilter)) val = song.album; else continue;
+                if (song.genre.equals(yearOrGenreFilter) && hasArtist(song.artist, artistForAlbumFilter)) val = song.album; else continue;
             }
-            uniqueCategories.add(val);
+            if (type.equals("ARTIST") || type.equals("YEAR_ARTIST") || type.equals("GENRE_ARTIST"))
+                uniqueCategories.addAll(splitArtists(val)); // fork: "A; B feat. C" lists A, B and C separately
+            else uniqueCategories.add(val);
         }
 
         List<String> categories = new ArrayList<>(uniqueCategories);
@@ -9624,7 +9642,7 @@ public class MainActivity extends Activity {
 
                 // 💡 방어막을 통과한(isRecentPassed == true) 신선한 곡들만 바구니에 담습니다.
                 if (isRecentPassed && (virtualQueryType.equals("ALL") || virtualQueryType.equals("RECENT") ||
-                        (virtualQueryType.equals("ARTIST") && song.artist.equals(virtualQueryValue)) ||
+                        (virtualQueryType.equals("ARTIST") && hasArtist(song.artist, virtualQueryValue)) ||
                         ((virtualQueryType.equals("ALBUM") || virtualQueryType.equals("ARTIST_ALBUM")) && song.album.equals(virtualQueryValue)) ||
                         (virtualQueryType.equals("COVER_FLOW_ALBUM") && song.album.equals(virtualQueryValue)) ||
                         (virtualQueryType.equals("YEAR") && song.year.equals(virtualQueryValue)) ||
@@ -9633,8 +9651,8 @@ public class MainActivity extends Activity {
                         // =========================================================
                         // 🚀 [신규 콤보 추가] 연도+가수+앨범 & 장르+가수+앨범 모두 일치할 때만 통과!
                         // =========================================================
-                        (virtualQueryType.equals("YEAR_ARTIST_ALBUM") && song.album.equals(virtualQueryValue) && song.artist.equals(artistForAlbumFilter) && song.year.equals(yearOrGenreFilter)) ||
-                        (virtualQueryType.equals("GENRE_ARTIST_ALBUM") && song.album.equals(virtualQueryValue) && song.artist.equals(artistForAlbumFilter) && song.genre.equals(yearOrGenreFilter)))
+                        (virtualQueryType.equals("YEAR_ARTIST_ALBUM") && song.album.equals(virtualQueryValue) && hasArtist(song.artist, artistForAlbumFilter) && song.year.equals(yearOrGenreFilter)) ||
+                        (virtualQueryType.equals("GENRE_ARTIST_ALBUM") && song.album.equals(virtualQueryValue) && hasArtist(song.artist, artistForAlbumFilter) && song.genre.equals(yearOrGenreFilter)))
                 ) {
                     targetSongs.add(song);
                 }

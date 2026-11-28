@@ -25,6 +25,10 @@ public class RoundedImageView extends ImageView {
         invalidate();
     }
 
+    // The #222 background makes the view report opaque, so the software layer would fill the cut corners
+    @Override
+    public boolean isOpaque() { return radius <= 0 && super.isOpaque(); }
+
     @Override
     public void draw(Canvas canvas) {
         if (radius <= 0) { super.draw(canvas); return; }
