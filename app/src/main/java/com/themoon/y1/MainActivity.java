@@ -11293,6 +11293,7 @@ public class MainActivity extends Activity {
     // 🚀 [신규 엔진] 스펙트럼과 가사의 상태를 실시간으로 판별해서 화면을 교대해주는 전담 일꾼!
     private void refreshVisualizerState() {
         View albumContainer = (View) ivAlbumArt.getParent();
+        updateTransportRow(); // fork: hide/show the bottom row with the visualizer, even while paused
 
         if (isVisualizerShowing) {
             if (ivAlbumArt != null) ivAlbumArt.setVisibility(visSideBySide() ? View.VISIBLE : View.INVISIBLE); // fork
