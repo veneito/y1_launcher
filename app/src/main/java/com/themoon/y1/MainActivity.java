@@ -6503,6 +6503,16 @@ public class MainActivity extends Activity {
         return n + (n == 1 ? " song" : " songs");
     }
 
+    // Fork: album of a file from the scanned library (m3u entries are bare paths)
+    private static String libraryAlbumFor(File f) {
+        if (f == null) return null;
+        String p = f.getAbsolutePath();
+        for (SongItem s : new ArrayList<>(customLibrary))
+            if (s.file != null && s.file.getAbsolutePath().equals(p))
+                return s.album != null && !s.album.isEmpty() && !"Unknown Album".equals(s.album) ? s.album : null;
+        return null;
+    }
+
     // Fork: playlist picture for a row: <name>.jpg/.png beside the .m3u, else the first song's cover, else the default (>V) cover
     private void setPlaylistRowImage(View row, final File m3u) {
         if (!(row instanceof LinearLayout) || ((LinearLayout) row).getChildCount() == 0) return;
@@ -6530,9 +6540,12 @@ public class MainActivity extends Activity {
                     break;
                 }
                 if (img == null) {
-                    List<SongItem> songs = parseM3uFile(m3u);
-                    if (!songs.isEmpty() && songs.get(0).album != null)
-                        img = com.themoon.y1.adapters.CategoryListAdapter.buildCover(songs.get(0).album, d);
+                    for (SongItem s : parseM3uFile(m3u)) { // first song whose album is in the library
+                        String al = libraryAlbumFor(s.file);
+                        if (al == null) continue;
+                        img = com.themoon.y1.adapters.CategoryListAdapter.buildCover(al, d);
+                        break;
+                    }
                 }
                 if (img == null) return;
                 final Drawable fin = img;
@@ -6557,7 +6570,9 @@ public class MainActivity extends Activity {
         ivHdrCover.setImageResource(R.drawable.default_album);
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(8 * getResources().getDisplayMetrics().density);
         albumHeader.setVisibility(View.VISIBLE);
-        final String album = songs.get(0).album;
+        String firstAlbum = null; // playlist songs carry no tags, so take the album from the scanned library
+        for (SongItem s : songs) { firstAlbum = libraryAlbumFor(s.file); if (firstAlbum != null) break; }
+        final String album = firstAlbum;
         final float d = getResources().getDisplayMetrics().density * 78f / 60f;
         new Thread(new Runnable() {
             @Override
@@ -15239,6 +15254,8 @@ public class MainActivity extends Activity {
 
     // 🚀 [네이티브 엔진 2] M3U 실시간 텍스트 경로 파서 (핵심 디테일 공정)
     private List<SongItem> parseM3uFile(File m3uFile) {
+        java.util.HashMap<String, SongItem> libIndex = new java.util.HashMap<>(); // path -> scanned song, built once per parse
+        for (SongItem s : new ArrayList<>(customLibrary)) if (s.file != null) libIndex.put(s.file.getAbsolutePath(), s);
         List<SongItem> songs = new ArrayList<>();
         try {
             java.io.BufferedReader br = new java.io.BufferedReader(
@@ -15268,7 +15285,8 @@ public class MainActivity extends Activity {
                         title = title.substring(0, dotIdx);
 
                     // 네이티브 구동 속도를 위해 무거운 태그 조회는 생략하고 제목만 들고 광속 조립!
-                    songs.add(new SongItem(audioFile, title, "M3U Playlist", ""));
+                    SongItem lib = libIndex.get(audioFile.getAbsolutePath()); // fork: library copy has tags + cover
+                    songs.add(lib != null ? lib : new SongItem(audioFile, title, "M3U Playlist", ""));
                 }
             }
             br.close();
