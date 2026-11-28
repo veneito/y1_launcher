@@ -390,9 +390,19 @@ public class MainActivity extends Activity {
     // Commas and "&" are left alone so names like "Tyler, The Creator" stay whole.
     private static final java.util.regex.Pattern ARTIST_SEP = java.util.regex.Pattern.compile(
             "\\s*;\\s*|\\s+/\\s+|\\s+(?:feat\\.?|ft\\.|featuring)\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
-    public static List<String> splitArtists(String artist) {
+    // shortcut: cache keyed by the raw tag, cleared when the library size changes (a retag of the same count keeps old splits until restart)
+    private static final java.util.HashMap<String, List<String>> splitCache = new java.util.HashMap<>();
+    private static int splitCacheSize = -1;
+    public static synchronized List<String> splitArtists(String artist) {
+        if (artist == null) return new ArrayList<>();
+        if (splitCacheSize != customLibrary.size()) { splitCache.clear(); splitCacheSize = customLibrary.size(); }
+        List<String> hit = splitCache.get(artist);
+        if (hit == null) { hit = splitArtistsUncached(artist); splitCache.put(artist, hit); }
+        return hit;
+    }
+
+    private static List<String> splitArtistsUncached(String artist) {
         List<String> out = new ArrayList<>();
-        if (artist == null) return out;
         for (String s : rawSplitArtists(artist)) { s = canonicalArtist(s); if (!out.contains(s)) out.add(s); }
         if (out.isEmpty()) out.add(artist);
         return out;

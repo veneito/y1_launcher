@@ -198,6 +198,14 @@ public class CategoryListAdapter extends BaseAdapter {
 
                 if (bmp != null) {
                     Bitmap scaled = Bitmap.createScaledBitmap(bmp, size, size, true);
+                    if (byArtist) { // round once here: a clipped view per row would redraw in software on every scroll frame
+                        Bitmap round = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                        android.graphics.Canvas c = new android.graphics.Canvas(round);
+                        android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                        pt.setShader(new android.graphics.BitmapShader(scaled, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+                        c.drawCircle(size / 2f, size / 2f, size / 2f, pt);
+                        scaled = round;
+                    }
                     leftDrawable = new BitmapDrawable(MainActivity.instance.getResources(), scaled);
                     leftDrawable.setBounds(0, 0, size, size);
                 }
@@ -258,7 +266,7 @@ public class CategoryListAdapter extends BaseAdapter {
                         AbsListView.LayoutParams.MATCH_PARENT, AbsListView.LayoutParams.WRAP_CONTENT);
                 rowView.setLayoutParams(rowLp);
 
-                ImageView ivCover = new com.themoon.y1.views.RoundedImageView(MainActivity.instance);
+                ImageView ivCover = new ImageView(MainActivity.instance);
                 int thumbSize = (int)((isArtistType() ? 44 : 60) * d); // 🚀 60dp로 썸네일 대폭 확대!
                 LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(thumbSize, thumbSize);
                 imgLp.rightMargin = (int)(12 * d);
@@ -305,7 +313,6 @@ public class CategoryListAdapter extends BaseAdapter {
 
             // 🚀 [추가] 앨범 아티스트 이름 조회 및 하단 표시!
             String artistName = isArtistType() ? artistAlbumCount(name) : albumArtist(name);
-            ((com.themoon.y1.views.RoundedImageView) holder.ivCover).setCornerRadius(isArtistType() ? 22 * d : 0);
             holder.tvArtist.setText(artistName);
 
             // 1. 메모리 금고에 이미 불러온 그림이 있는지 확인!
