@@ -939,6 +939,7 @@ public class MainActivity extends Activity {
 
                     if (playerProgress != null) playerProgress.setProgress(progress);
                     if (tvPlayerTimeCurrent != null) tvPlayerTimeCurrent.setText(formatTime(current));
+                    updateTransportRow();
                     if (tvPlayerTimeTotal != null) tvPlayerTimeTotal.setText(formatTime(duration));
                     // =========================================================
                     // 🚀 [추가] 스펙트럼 모드 전용 하단 바도 실시간으로 똑같이 움직입니다!
@@ -2374,6 +2375,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams visContainerLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         visContainerLp.gravity = Gravity.BOTTOM; // 🚀 화면 맨 밑바닥에 자석처럼 고정!
         rootPlayerMode.addView(layoutVisProgress, visContainerLp);
+        buildTransportRow(rootPlayerMode);
         tvPlayerTrackCount = findViewById(R.id.tv_player_track_count);
 
         tvPlayerLastFmStatus = findViewById(R.id.tv_player_lastfm_status);
@@ -4376,6 +4378,13 @@ public class MainActivity extends Activity {
                 lines[i].setLayoutParams(lp);
                 top += heights[i] + 2;
             }
+            // the progress row goes back to the bottom, under the text (the transport row is hidden here)
+            if (containerProgress != null && containerProgress.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) containerProgress.getLayoutParams();
+                lp.gravity = Gravity.TOP | Gravity.LEFT;
+                lp.topMargin = (int) (330 * d);
+                containerProgress.setLayoutParams(lp);
+            }
         }
     } // <-- applyThemeToPlayerUI() 끝나는 괄호!
 
@@ -4494,6 +4503,72 @@ public class MainActivity extends Activity {
     }
 
     // Fork: the theme's player_ui cover box (top|left with a size), or null for JJ's full-width visualizer
+    // Fork: bottom row on Now Playing: output device on the left, prev / play-pause / next in the middle.
+    // Display only (the wheel buttons do the work); refreshed by the once-a-second player tick.
+    private LinearLayout transportRow;
+    private TextView tvOutputName;
+    private ImageView ivTransportPlay;
+
+    private void buildTransportRow(FrameLayout root) {
+        float d = getResources().getDisplayMetrics().density;
+        transportRow = new LinearLayout(this);
+        transportRow.setOrientation(LinearLayout.HORIZONTAL);
+        transportRow.setGravity(Gravity.CENTER_VERTICAL);
+        transportRow.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
+        tvOutputName = new TextView(this);
+        tvOutputName.setTextSize(13f);
+        tvOutputName.setSingleLine(true);
+        tvOutputName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        transportRow.addView(tvOutputName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        int[] icons = {android.R.drawable.ic_media_previous, android.R.drawable.ic_media_pause, android.R.drawable.ic_media_next};
+        for (int i = 0; i < 3; i++) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(icons[i]);
+            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            int s = (int) ((i == 1 ? 46 : 36) * d);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
+            lp.leftMargin = lp.rightMargin = (int) (8 * d);
+            if (i == 1) {
+                android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+                circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                circle.setColor(0x33FFFFFF);
+                iv.setBackground(circle);
+                ivTransportPlay = iv;
+            }
+            transportRow.addView(iv, lp);
+        }
+        View spacer = new View(this); // balances the device name so the buttons sit in the middle
+        transportRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * d));
+        lp.gravity = Gravity.BOTTOM;
+        lp.bottomMargin = (int) (8 * d);
+        root.addView(transportRow, lp);
+    }
+
+    private void updateTransportRow() {
+        if (transportRow == null) return;
+        boolean show = currentScreenState == STATE_PLAYER && themeCoverSpot() != null && !isVisualizerShowing;
+        transportRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        boolean playing = false;
+        try { playing = com.themoon.y1.managers.AudioPlayerManager.getInstance().isPlaying(); } catch (Exception e) {}
+        ivTransportPlay.setImageResource(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+        String out = "Speaker";
+        try {
+            if (globalA2dp != null && !globalA2dp.getConnectedDevices().isEmpty()) {
+                String n = globalA2dp.getConnectedDevices().get(0).getName();
+                out = n != null && !n.isEmpty() ? n : "Bluetooth";
+            } else if (((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isWiredHeadsetOn()) {
+                out = "Headphones";
+            }
+        } catch (Exception e) {}
+        tvOutputName.setText(t(out));
+        tvOutputName.setTextColor(ThemeManager.getTextColorSecondary());
+        tvOutputName.setTypeface(ThemeManager.getCustomFont());
+        int c = ThemeManager.getTextColorPrimary();
+        for (int i = 1; i < transportRow.getChildCount() - 1; i++) ((ImageView) transportRow.getChildAt(i)).setColorFilter(c);
+    }
+
     private ThemeManager.MenuElement themeCoverSpot() {
         if (ThemeManager.availableThemes.isEmpty()) return null;
         for (ThemeManager.MenuElement el : ThemeManager.getCurrentTheme().playerElements) {
@@ -5029,6 +5104,7 @@ public class MainActivity extends Activity {
         int prevState = currentScreenState;
         // 🚀 [경로 추적 엔진] 화면이 바뀌기 직전에, 내가 어디서 출발했는지 정확하게 백미러에 기록합니다!
         if (state == STATE_PLAYER) {
+            if (transportRow != null) transportRow.post(this::updateTransportRow); // fork: after the state switch
             if (currentScreenState == STATE_MENU || currentScreenState == STATE_BROWSER
                     || currentScreenState == STATE_SETTINGS) {
                 backTargetForPlayer = currentScreenState;
@@ -11762,6 +11838,7 @@ public class MainActivity extends Activity {
             }
 
             updateGlobalStatusPlayIcon();
+            if (transportRow != null) transportRow.post(this::updateTransportRow); // fork: after the state switch
             updatePlayerStatusIndicators(); // 💡 에러가 났던 그 함수! (이제 정상 작동합니다)
             // 🚀 [차량 블루투스 연동] 곡 정보와 재생/정지 상태를 실시간으로 차량에 쏴줍니다!
             sendBluetoothMetaToCar();
