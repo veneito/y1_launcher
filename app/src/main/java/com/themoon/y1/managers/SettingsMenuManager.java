@@ -1085,7 +1085,8 @@ public class SettingsMenuManager {
         final GradientDrawable focusedBg = main.createButtonBackground(ThemeManager.getListButtonFocusedBg());
         row.setBackground(normalBg);
         
-        row.setPadding(16, 12, 16, 12);
+        float dd = main.getResources().getDisplayMetrics().density; // fork: same spacing as the library rows
+        row.setPadding((int) (25 * dd), (int) (12 * dd), (int) (14 * dd), (int) (12 * dd));
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.setMargins(0, 2, 0, 2);
@@ -1095,12 +1096,16 @@ public class SettingsMenuManager {
         tvLeft.setText(leftText);
         tvLeft.setTextColor(ThemeManager.getTextColorPrimary());
         tvLeft.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        tvLeft.setTypeface(ThemeManager.getCustomFont(), android.graphics.Typeface.BOLD); // fork: theme font like the menus
+        tvLeft.setSingleLine(true);
+        tvLeft.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tvLeft.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
 
         final TextView tvRight = new TextView(main);
         tvRight.setText(rightText);
-        tvRight.setTextColor(ThemeManager.getTextColorPrimary());
-        tvRight.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        tvRight.setTextColor(ThemeManager.getTextColorSecondary());
+        tvRight.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15); // fork: values quieter than labels
+        tvRight.setTypeface(ThemeManager.getCustomFont());
         tvRight.setGravity(Gravity.RIGHT);
 
         row.addView(tvLeft);
@@ -1119,7 +1124,7 @@ public class SettingsMenuManager {
                 } else {
                     row.setBackground(normalBg);
                     tvLeft.setTextColor(ThemeManager.getTextColorPrimary());
-                    tvRight.setTextColor(ThemeManager.getTextColorPrimary());
+                    tvRight.setTextColor(ThemeManager.getTextColorSecondary());
                 }
             }
         });

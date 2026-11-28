@@ -6491,6 +6491,48 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // Fork: "12 songs" for a playlist row (counts track lines, no tag reading)
+    private static String m3uSongCount(File m3u) {
+        int n = 0;
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(m3u));
+            String l;
+            while ((l = r.readLine()) != null) { l = l.trim(); if (!l.isEmpty() && !l.startsWith("#")) n++; }
+            r.close();
+        } catch (Exception e) {}
+        return n + (n == 1 ? " song" : " songs");
+    }
+
+    // Fork: playlist page header like the artist page (first song's cover, name, song count, Play All / Shuffle All)
+    private void showPlaylistHeader(final String name, List<SongItem> songs) {
+        albumHeaderFiles.clear();
+        for (SongItem s : songs) albumHeaderFiles.add(s.file);
+        tvHdrTitle.setText(name);
+        tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
+        tvHdrTitle.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
+        tvHdrSub.setText(t("Playlist") + " · " + songs.size() + (songs.size() == 1 ? " song" : " songs"));
+        tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
+        tvHdrSub.setTypeface(ThemeManager.getCustomFont());
+        ivHdrCover.setImageResource(R.drawable.default_album);
+        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(8 * getResources().getDisplayMetrics().density);
+        albumHeader.setVisibility(View.VISIBLE);
+        final String album = songs.get(0).album;
+        final float d = getResources().getDisplayMetrics().density * 78f / 60f;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Drawable cover = album == null ? null : com.themoon.y1.adapters.CategoryListAdapter.buildCover(album, d);
+                if (cover == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (name.equals(tvHdrTitle.getText().toString())) ivHdrCover.setImageDrawable(cover);
+                    }
+                });
+            }
+        }).start();
+    }
+
     // Fork: the A-Z popup only helps in long lists (song folders), not in menus like Settings or the library
     private static boolean inLongList(View row) {
         return row.getParent() instanceof ViewGroup && ((ViewGroup) row.getParent()).getChildCount() > 25;
@@ -14966,7 +15008,7 @@ public class MainActivity extends Activity {
                 // 확장자를 떼고 순수 재생목록 이름만 추출하여 리스트업
                 String cleanName = m3u.getName().substring(0, m3u.getName().lastIndexOf("."));
                 // Button b = createListButton("📝 " + cleanName);
-                View b = createListButtonWithIcon("\uE05F", cleanName);
+                View b = createListButtonWithIcon("\uE05F", cleanName, 0, 0xFF7A5AB0, m3uSongCount(m3u)); // fork: tile + "12 songs"
 
                 // 1. 기존 동작: 짧게 누르면 플레이리스트 내부로 진입
                 b.setOnClickListener(v -> {
@@ -15218,6 +15260,7 @@ public class MainActivity extends Activity {
 
         SongListAdapter adapter = new SongListAdapter(songs);
         listVirtualSongs.setAdapter(adapter);
+        if (!songs.isEmpty()) showPlaylistHeader(m3uFile.getName().substring(0, m3uFile.getName().lastIndexOf(".")), songs); // fork
 
         // =======================================================
         int targetIndex = -1;
