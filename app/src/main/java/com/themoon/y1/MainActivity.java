@@ -6503,6 +6503,47 @@ public class MainActivity extends Activity {
         return n + (n == 1 ? " song" : " songs");
     }
 
+    // Fork: playlist picture for a row: <name>.jpg/.png beside the .m3u, else the first song's cover, else the default (>V) cover
+    private void setPlaylistRowImage(View row, final File m3u) {
+        if (!(row instanceof LinearLayout) || ((LinearLayout) row).getChildCount() == 0) return;
+        LinearLayout r = (LinearLayout) row;
+        View icon = r.getChildAt(0);
+        final ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setImageResource(R.drawable.default_album);
+        iv.setLayoutParams(icon.getLayoutParams());
+        r.removeViewAt(0);
+        r.addView(iv, 0);
+        final float d = getResources().getDisplayMetrics().density * 34f / 60f; // buildCover sizes for 60dp
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Drawable img = null;
+                String base = m3u.getName().substring(0, m3u.getName().lastIndexOf("."));
+                for (String ext : new String[]{".jpg", ".png", ".jpeg"}) {
+                    File f = new File(m3u.getParentFile(), base + ext);
+                    if (!f.exists()) continue;
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 4;
+                    Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                    if (bmp != null) img = new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+                    break;
+                }
+                if (img == null) {
+                    List<SongItem> songs = parseM3uFile(m3u);
+                    if (!songs.isEmpty() && songs.get(0).album != null)
+                        img = com.themoon.y1.adapters.CategoryListAdapter.buildCover(songs.get(0).album, d);
+                }
+                if (img == null) return;
+                final Drawable fin = img;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() { iv.setImageDrawable(fin); }
+                });
+            }
+        }).start();
+    }
+
     // Fork: playlist page header like the artist page (first song's cover, name, song count, Play All / Shuffle All)
     private void showPlaylistHeader(final String name, List<SongItem> songs) {
         albumHeaderFiles.clear();
@@ -15009,6 +15050,7 @@ public class MainActivity extends Activity {
                 String cleanName = m3u.getName().substring(0, m3u.getName().lastIndexOf("."));
                 // Button b = createListButton("📝 " + cleanName);
                 View b = createListButtonWithIcon("\uE05F", cleanName, 0, 0xFF7A5AB0, m3uSongCount(m3u)); // fork: tile + "12 songs"
+                setPlaylistRowImage(b, m3u); // fork: playlist picture instead of the icon tile
 
                 // 1. 기존 동작: 짧게 누르면 플레이리스트 내부로 진입
                 b.setOnClickListener(v -> {
