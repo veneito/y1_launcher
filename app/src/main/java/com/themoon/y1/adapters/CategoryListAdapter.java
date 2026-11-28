@@ -108,6 +108,29 @@ public class CategoryListAdapter extends BaseAdapter {
         return defaultCoverDrawable;
     }
 
+    // Fork: small album cover as a view's background (song rows in playlists); cached, loaded on COVER_LOADER
+    public static void loadCoverInto(final View target, final String album, final float d) {
+        target.setTag(album);
+        if (coverCache == null) coverCache = new LruCache<>(50);
+        Drawable hit = coverCache.get(album);
+        if (hit != null) { target.setBackground(hit.getConstantState().newDrawable()); return; }
+        target.setBackground(defaultCover(d).getConstantState().newDrawable());
+        COVER_LOADER.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Drawable cover = buildCover(album, d);
+                if (cover == null) return;
+                target.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        coverCache.put(album, cover);
+                        if (album.equals(target.getTag())) target.setBackground(cover.getConstantState().newDrawable());
+                    }
+                });
+            }
+        });
+    }
+
     // Runs on COVER_LOADER: finds the album's art (saved path, manual cover, embedded tag) and scales it.
     public static Drawable buildCover(String name, float d) { // fork: also used by the album page header
         return buildCover(name, d, false);

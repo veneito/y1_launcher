@@ -130,6 +130,18 @@ public class SongListAdapter extends BaseAdapter {
             }
         }
 
+        // Fork: playlist songs show their album cover in place of the note icon
+        if (MainActivity.instance.currentBrowserMode == 7 && btn instanceof android.widget.LinearLayout
+                && song.album != null && !song.album.isEmpty() && !"M3U Playlist".equals(song.album)) {
+            android.widget.TextView tvIcon = (android.widget.TextView) ((android.widget.LinearLayout) btn).getChildAt(0);
+            float dd = MainActivity.instance.getResources().getDisplayMetrics().density;
+            int sz = (int) (34 * dd);
+            tvIcon.setText("");
+            android.view.ViewGroup.LayoutParams lp = tvIcon.getLayoutParams();
+            if (lp.width != sz) { lp.width = sz; lp.height = sz; tvIcon.setLayoutParams(lp); }
+            CategoryListAdapter.loadCoverInto(tvIcon, song.album, dd * 34f / 60f);
+        }
+
         // =======================================================
         // 🚀 [포커스 늪 버그 수리 완료] 진행률과 포커스 센서를 하나로 완벽하게 묶습니다!
         // =======================================================
