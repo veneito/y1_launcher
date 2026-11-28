@@ -1843,13 +1843,13 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         // 🚀 [여기까지 추가 끝!]
         tvFastScrollLetter = new TextView(this);
-        tvFastScrollLetter.setTextSize(50); // 글자 크기를 아주 큼직하게!
+        tvFastScrollLetter.setTextSize(25); // fork: half size (was 50) // 글자 크기를 아주 큼직하게!
         tvFastScrollLetter.setGravity(Gravity.CENTER);
         tvFastScrollLetter.setVisibility(View.GONE);
 
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
-                (int) (80 * getResources().getDisplayMetrics().density), // 가로 80dp
-                (int) (80 * getResources().getDisplayMetrics().density) // 세로 80dp
+                (int) (40 * getResources().getDisplayMetrics().density), // 가로 80dp
+                (int) (40 * getResources().getDisplayMetrics().density) // 세로 80dp
         );
         flp.gravity = Gravity.CENTER_VERTICAL | Gravity.RIGHT; // 오른쪽 가운데 정렬
         flp.rightMargin = (int) (30 * getResources().getDisplayMetrics().density); // 오른쪽에서 30dp 띄움
