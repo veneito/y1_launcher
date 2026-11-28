@@ -76,6 +76,28 @@ public class CategoryListAdapter extends BaseAdapter {
         return a != null ? a : "Unknown Artist";
     }
 
+    // Fork: "3 albums" under each artist
+    private static java.util.HashMap<String, java.util.HashSet<String>> artistAlbums;
+    private static int artistAlbumsSize = -1;
+    private static String artistAlbumCount(String artist) { // built once per library, not per row (keeps scrolling smooth)
+        if (artistAlbums == null || artistAlbumsSize != MainActivity.customLibrary.size()) {
+            java.util.HashMap<String, java.util.HashSet<String>> m = new java.util.HashMap<>();
+            for (SongItem song : MainActivity.customLibrary) {
+                if (song.album == null) continue;
+                for (String ar : MainActivity.splitArtists(song.artist)) {
+                    java.util.HashSet<String> s = m.get(ar);
+                    if (s == null) m.put(ar, s = new java.util.HashSet<>());
+                    s.add(song.album);
+                }
+            }
+            artistAlbums = m;
+            artistAlbumsSize = MainActivity.customLibrary.size();
+        }
+        java.util.HashSet<String> s = artistAlbums.get(artist);
+        int n = s == null ? 0 : s.size();
+        return n + (n == 1 ? " album" : " albums");
+    }
+
     private static Drawable defaultCover(float d) {
         if (defaultCoverDrawable == null) {
             int size = (int) (60 * d);
@@ -88,13 +110,18 @@ public class CategoryListAdapter extends BaseAdapter {
 
     // Runs on COVER_LOADER: finds the album's art (saved path, manual cover, embedded tag) and scales it.
     public static Drawable buildCover(String name, float d) { // fork: also used by the album page header
+        return buildCover(name, d, false);
+    }
+
+    // Fork: byArtist = first cover found among the artist's songs (artists list, artist page header)
+    public static Drawable buildCover(String name, float d, boolean byArtist) {
         Drawable leftDrawable = null;
         try {
                 String artPath = "";
                 byte[] embeddedPic = null;
 
                 for (SongItem song : MainActivity.customLibrary) {
-                    if (song.album != null && song.album.equals(name)) {
+                    if (byArtist ? MainActivity.hasArtist(song.artist, name) : (song.album != null && song.album.equals(name))) {
                         String trackPath = song.file.getAbsolutePath();
 
                         if (MainActivity.instance.prefs != null) {
@@ -180,8 +207,12 @@ public class CategoryListAdapter extends BaseAdapter {
         return leftDrawable;
     }
 
+    private boolean isArtistType() { // fork: artists get a round cover and an album count
+        return type != null && (type.equals("ARTIST") || type.equals("YEAR_ARTIST") || type.equals("GENRE_ARTIST"));
+    }
+
     private boolean isAlbumType() {
-        return type != null && (type.equals("ALBUM") || type.equals("ARTIST_ALBUM") || 
+        return type != null && (isArtistType() || type.equals("ALBUM") || type.equals("ARTIST_ALBUM") || 
                type.equals("YEAR_ARTIST_ALBUM") || type.equals("GENRE_ARTIST_ALBUM"));
     }
 
@@ -227,8 +258,8 @@ public class CategoryListAdapter extends BaseAdapter {
                         AbsListView.LayoutParams.MATCH_PARENT, AbsListView.LayoutParams.WRAP_CONTENT);
                 rowView.setLayoutParams(rowLp);
 
-                ImageView ivCover = new ImageView(MainActivity.instance);
-                int thumbSize = (int)(60 * d); // 🚀 60dp로 썸네일 대폭 확대!
+                ImageView ivCover = new com.themoon.y1.views.RoundedImageView(MainActivity.instance);
+                int thumbSize = (int)((isArtistType() ? 44 : 60) * d); // 🚀 60dp로 썸네일 대폭 확대!
                 LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(thumbSize, thumbSize);
                 imgLp.rightMargin = (int)(12 * d);
                 ivCover.setLayoutParams(imgLp);
@@ -273,11 +304,14 @@ public class CategoryListAdapter extends BaseAdapter {
             holder.tvTitle.setText(name);
 
             // 🚀 [추가] 앨범 아티스트 이름 조회 및 하단 표시!
-            String artistName = albumArtist(name);
+            String artistName = isArtistType() ? artistAlbumCount(name) : albumArtist(name);
+            ((com.themoon.y1.views.RoundedImageView) holder.ivCover).setCornerRadius(isArtistType() ? 22 * d : 0);
             holder.tvArtist.setText(artistName);
 
             // 1. 메모리 금고에 이미 불러온 그림이 있는지 확인!
-            Drawable leftDrawable = coverCache.get(name);
+            final String cacheKey = (isArtistType() ? "artist:" : "") + name;
+            final boolean byArtist = isArtistType();
+            Drawable leftDrawable = coverCache.get(cacheKey);
 
             // Fork: a cache miss shows the default art now and loads the real cover in the background
             // (it opens the song file and decodes the picture, which stalled scrolling on the UI thread)
@@ -289,12 +323,12 @@ public class CategoryListAdapter extends BaseAdapter {
                 COVER_LOADER.execute(new Runnable() {
                     @Override
                     public void run() {
-                        final Drawable cover = buildCover(name, density);
+                        final Drawable cover = buildCover(name, density, byArtist);
                         if (cover == null) return;
                         target.post(new Runnable() {
                             @Override
                             public void run() {
-                                coverCache.put(name, cover);
+                                coverCache.put(cacheKey, cover);
                                 if (name.equals(target.getTag())) target.setImageDrawable(cover);
                             }
                         });

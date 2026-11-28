@@ -6236,7 +6236,7 @@ public class MainActivity extends Activity {
         albumHeader.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (8 * d));
         albumHeader.setVisibility(View.GONE);
 
-        ivHdrCover = new ImageView(this);
+        ivHdrCover = new com.themoon.y1.views.RoundedImageView(this);
         ivHdrCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams((int) (78 * d), (int) (78 * d));
         coverLp.rightMargin = (int) (12 * d);
@@ -6304,6 +6304,7 @@ public class MainActivity extends Activity {
         tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
         tvHdrSub.setTypeface(ThemeManager.getCustomFont());
         ivHdrCover.setImageResource(R.drawable.default_album);
+        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
         final String album = first.album;
         final float d = getResources().getDisplayMetrics().density * 78f / 60f; // buildCover sizes for 60dp
@@ -6322,6 +6323,38 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // Fork: artist page header (round cover, "3 albums · 40 songs", Play All / Shuffle All over every song)
+    private void showArtistHeader(final String artist, int albums) {
+        albumHeaderFiles.clear();
+        for (SongItem s : customLibrary) if (hasArtist(s.artist, artist)) albumHeaderFiles.add(s.file);
+        if (albumHeaderFiles.isEmpty()) return;
+        float dd = getResources().getDisplayMetrics().density;
+        tvHdrTitle.setText(artist);
+        tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
+        tvHdrTitle.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
+        int n = albumHeaderFiles.size();
+        tvHdrSub.setText(albums + (albums == 1 ? " album · " : " albums · ") + n + (n == 1 ? " song" : " songs"));
+        tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
+        tvHdrSub.setTypeface(ThemeManager.getCustomFont());
+        ivHdrCover.setImageResource(R.drawable.default_album);
+        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(39 * dd);
+        albumHeader.setVisibility(View.VISIBLE);
+        final float d = dd * 78f / 60f;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Drawable cover = com.themoon.y1.adapters.CategoryListAdapter.buildCover(artist, d, true);
+                if (cover == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (artist.equals(tvHdrTitle.getText().toString())) ivHdrCover.setImageDrawable(cover);
+                    }
+                });
+            }
+        }).start();
+    }
+
     // Fork: the A-Z popup only helps in long lists (song folders), not in menus like Settings or the library
     private static boolean inLongList(View row) {
         return row.getParent() instanceof ViewGroup && ((ViewGroup) row.getParent()).getChildCount() > 25;
@@ -6333,7 +6366,9 @@ public class MainActivity extends Activity {
         for (SongItem sg : customLibrary) {
             String v = what.equals("artists") ? sg.artist : what.equals("albums") ? sg.album
                     : what.equals("years") ? sg.year : what.equals("genres") ? sg.genre : null;
-            if (v != null && !v.trim().isEmpty()) set.add(v.trim());
+            if (v != null && !v.trim().isEmpty()) {
+                if (what.equals("artists")) set.addAll(splitArtists(v.trim())); else set.add(v.trim());
+            }
         }
         int n = what.equals("songs") ? customLibrary.size() : set.size();
         return n + " " + (n == 1 ? what.substring(0, what.length() - 1) : what);
@@ -8817,6 +8852,7 @@ public class MainActivity extends Activity {
         String adapterType = type; // (기존: isArtistAlbum ? "ALBUM" : type; 에서 원상복구!)
         CategoryListAdapter adapter = new CategoryListAdapter(categories, adapterType);
         listVirtualSongs.setAdapter(adapter);
+        if (type.endsWith("ARTIST_ALBUM") && artistForAlbumFilter != null) showArtistHeader(artistForAlbumFilter, categories.size());
 
         final int targetIndex = categories.indexOf(virtualQueryValue);
 
