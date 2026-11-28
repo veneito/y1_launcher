@@ -4841,7 +4841,8 @@ public class MainActivity extends Activity {
             ThemeManager.ThemeData currentTheme = ThemeManager.getCurrentTheme();
 
             // Fork: "Ambient Background" setting: album-art blur on every screen, skipping theme/custom backgrounds
-            if (prefs.getBoolean("ambient_everywhere", false)) savedBgPath = "";
+            // (only with a cover: otherwise JJ would blur its stock street photo, which shows as a stray line)
+            if (prefs.getBoolean("ambient_everywhere", false) && lastAlbumArtBytes != null && lastAlbumArtBytes.length > 0) savedBgPath = "";
             // 🚀 1. 테마 기본 배경 고정 모드 ("THEME_DEFAULT")
             // Fork: also when no background was ever chosen, so a theme's own background beats the album blur
             if (savedBgPath == null || "THEME_DEFAULT".equals(savedBgPath)) {
