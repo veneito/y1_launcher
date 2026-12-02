@@ -64,7 +64,7 @@ final class VerifiedUpload {
         File staged = File.createTempFile(".y1-upload-", ".part", targetDir);
         try {
             try (FileOutputStream output = new FileOutputStream(staged)) {
-                byte[] buffer = new byte[8192];
+                byte[] buffer = new byte[65536]; // fewer wakeups than 8 KB while music plays
                 int remaining = length;
                 while (remaining > 0) {
                     int count = input.read(buffer, 0, Math.min(buffer.length, remaining));

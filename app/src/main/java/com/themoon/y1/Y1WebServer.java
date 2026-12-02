@@ -215,6 +215,8 @@ public class Y1WebServer extends Thread {
 
         public void run() {
             try {
+                // Playback shares this single-core chip: a big upload at normal priority made the audio underrun.
+                try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); } catch (Exception ignored) {}
                 socket.setSoTimeout(30000);
                 InputStream is = socket.getInputStream();
                 OutputStream os = socket.getOutputStream();
