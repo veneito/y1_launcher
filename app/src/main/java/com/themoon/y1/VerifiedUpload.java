@@ -12,6 +12,16 @@ import java.util.Locale;
 final class VerifiedUpload {
     private VerifiedUpload() {}
 
+    // Removes upload temp files a killed process left behind. Run only while no upload can be active (server start).
+    static void sweep(File dir, int depth) {
+        File[] files = dir.listFiles();
+        if (files == null || depth > 8) return;
+        for (File f : files) {
+            if (f.isDirectory()) sweep(f, depth + 1);
+            else if (f.getName().startsWith(".y1-upload-") && f.getName().endsWith(".part")) f.delete();
+        }
+    }
+
     static void store(File root, String directory, String name, InputStream input,
                       int length, String expectedSha256) throws IOException {
         if (length < 0 || name.isEmpty() || name.equals(".") || name.equals("..")

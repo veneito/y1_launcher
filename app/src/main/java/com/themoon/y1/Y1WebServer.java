@@ -39,6 +39,7 @@ public class Y1WebServer extends Thread {
                     companionStatus.start();
                 }
             }
+            try { VerifiedUpload.sweep(rootFolder.getCanonicalFile(), 0); } catch (Exception e) {}
             while (running) {
                 Socket socket = serverSocket.accept();
                 if (activeConnections.incrementAndGet() > 16) { activeConnections.decrementAndGet(); try { socket.close(); } catch (Exception e) {} continue; }
@@ -93,6 +94,32 @@ public class Y1WebServer extends Thread {
             java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(f), "UTF-8"));
             try { String t = r.readLine(); return t == null || t.trim().isEmpty() ? null : t.trim(); } finally { r.close(); }
         } catch (Exception e) { return null; }
+    }
+
+    private static String jsonStr(String v) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c == '"' || c == '\\') sb.append('\\').append(c);
+            else if (c < 0x20) sb.append(String.format(Locale.US, "\\u%04x", (int) c));
+            else sb.append(c);
+        }
+        return sb.append('"').toString();
+    }
+
+    // Streams {"path","size","mtime"} for every file under dir (paths relative to the media root, '/' separated).
+    private static void writeManifest(File dir, int rootLen, OutputStream os, boolean[] first, int depth) throws IOException {
+        File[] files = dir.listFiles();
+        if (files == null || depth > 8) return;
+        for (File f : files) {
+            String name = f.getName();
+            if (f.isDirectory()) { writeManifest(f, rootLen, os, first, depth + 1); continue; }
+            if (name.startsWith(".y1-")) continue;
+            String rel = f.getPath().substring(rootLen).replace(File.separatorChar, '/');
+            os.write(((first[0] ? "" : ",") + "{\"path\":" + jsonStr(rel) + ",\"size\":" + f.length()
+                    + ",\"mtime\":" + (f.lastModified() / 1000) + "}").getBytes("UTF-8"));
+            first[0] = false;
+        }
     }
 
     private static void reply(OutputStream os, int code, String reason, String body) throws IOException {
@@ -522,6 +549,48 @@ public class Y1WebServer extends Thread {
                     if (result[0] == null) result[0] = "Timeout or Network Error";
                     
                     os.write(("HTTP/1.1 200 OK\r\n\r\n" + result[0]).getBytes("UTF-8"));
+                }
+
+                // [API] v1 device status
+                else if (method.equals("GET") && path.startsWith("/api/v1/status")) {
+                    try {
+                        reply(os, 200, "OK", DeviceStatus.build(context, rootFolder).toString(), "application/json; charset=UTF-8");
+                    } catch (org.json.JSONException e) {
+                        reply(os, 500, "Internal Server Error", "Status unavailable");
+                    }
+                }
+
+                // [API] v1 manifest: every file under dir with size and mtime (no hashes; use /api/v1/hash per file)
+                else if (method.equals("GET") && path.startsWith("/api/v1/manifest")) {
+                    String dirStr = param(path, "dir");
+                    File dir = resolve(dirStr == null ? "" : dirStr);
+                    if (dir == null) { reply(os, 403, "Forbidden", "Path outside media root"); }
+                    else if (!dir.isDirectory()) { reply(os, 404, "Not Found", "Not a directory"); }
+                    else {
+                        os.write("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=UTF-8\r\nConnection: close\r\n\r\n{\"files\":[".getBytes("UTF-8"));
+                        writeManifest(dir, rootFolder.getCanonicalPath().length() + 1, os, new boolean[]{true}, 0);
+                        os.write("]}".getBytes("UTF-8"));
+                    }
+                }
+
+                // [API] v1 SHA-256 of one file
+                else if (method.equals("GET") && path.startsWith("/api/v1/hash")) {
+                    String rel = param(path, "path");
+                    File f = rel == null || rel.isEmpty() ? null : resolve(rel);
+                    if (f == null) { reply(os, 400, "Bad Request", "Invalid path"); }
+                    else if (!f.isFile()) { reply(os, 404, "Not Found", "Not Found"); }
+                    else {
+                        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                        FileInputStream in = new FileInputStream(f);
+                        try {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+                        } finally { in.close(); }
+                        StringBuilder hex = new StringBuilder(64);
+                        for (byte v : md.digest()) hex.append(String.format(Locale.US, "%02x", v & 0xff));
+                        reply(os, 200, "OK", "{\"sha256\":\"" + hex + "\",\"size\":" + f.length() + "}", "application/json; charset=UTF-8");
+                    }
                 }
 
                 // [API] read file

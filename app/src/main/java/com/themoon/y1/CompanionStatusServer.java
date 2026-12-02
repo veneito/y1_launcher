@@ -163,18 +163,8 @@ final class CompanionStatusServer extends Thread {
     }
 
     private void writeStatus(SSLSocket client, String deviceId) throws IOException, org.json.JSONException {
-        Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-        int scale = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-        JSONObject status = new JSONObject();
-        status.put("apiVersion", 1);
+        JSONObject status = DeviceStatus.build(context, mediaRoot);
         status.put("deviceId", deviceId);
-        status.put("firmware", Build.DISPLAY);
-        status.put("launcherVersion", BuildConfig.VERSION_NAME);
-        status.put("availableBytes", mediaRoot.getUsableSpace());
-        status.put("batteryPercent", level >= 0 && scale > 0 ? 100 * level / scale : JSONObject.NULL);
-        status.put("pluggedIn", battery == null ? JSONObject.NULL
-                : battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
         byte[] body = status.toString().getBytes("UTF-8");
         OutputStream output = client.getOutputStream();
         output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n"
