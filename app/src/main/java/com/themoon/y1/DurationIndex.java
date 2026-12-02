@@ -101,7 +101,7 @@ final class DurationIndex {
         } catch (Exception e) {
             return 0;
         } finally {
-            mmr.release();
+            try { mmr.release(); } catch (Exception ignored) { }
         }
     }
 
