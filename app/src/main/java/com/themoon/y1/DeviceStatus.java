@@ -31,6 +31,8 @@ final class DeviceStatus {
                 : battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
         status.put("charging", state == BatteryManager.BATTERY_STATUS_CHARGING
                 || state == BatteryManager.BATTERY_STATUS_FULL);
+        JSONObject now = NowPlaying.toJson();
+        status.put("nowPlaying", now == null ? JSONObject.NULL : now);
         return status;
     }
 }

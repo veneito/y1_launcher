@@ -958,6 +958,14 @@ public class MainActivity extends Activity {
                     int current = am.getCurrentPosition();
                     int duration = am.getDuration();
                     int progress = duration > 0 ? (int) (((float) current / duration) * 100) : 0;
+                    try { // fork: snapshot for the companion status API
+                        NowPlaying.update(
+                                (currentPlaylist != null && currentIndex >= 0 && currentIndex < currentPlaylist.size()) ? currentPlaylist.get(currentIndex).getAbsolutePath() : null,
+                                tvPlayerTitle != null && tvPlayerTitle.getText() != null ? tvPlayerTitle.getText().toString() : null,
+                                tvPlayerArtist != null && tvPlayerArtist.getText() != null ? tvPlayerArtist.getText().toString() : null,
+                                tvPlayerAlbum != null && tvPlayerAlbum.getText() != null ? tvPlayerAlbum.getText().toString() : null,
+                                current, duration);
+                    } catch (Exception ignored) {}
 
                     // 🚀 [Last.fm Scrobbling Logic]
                     if (!am.isCurrentTrackScrobbled && duration > 30000) {

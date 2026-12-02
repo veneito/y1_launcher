@@ -135,8 +135,38 @@ public class Y1WebServer extends Thread {
         } catch (IOException ignored) {}
     }
 
+    // Bearer header (API clients) or y1t cookie (the browser file manager, so img/audio/download links carry it too).
+    private static boolean authorized(String token, String authorization, String cookie) throws IOException {
+        if (java.security.MessageDigest.isEqual(("Bearer " + token).getBytes("UTF-8"), String.valueOf(authorization).getBytes("UTF-8"))) return true;
+        if (cookie != null) {
+            for (String part : cookie.split(";")) {
+                part = part.trim();
+                if (part.startsWith("y1t=")) {
+                    try {
+                        return java.security.MessageDigest.isEqual(token.getBytes("UTF-8"), URLDecoder.decode(part.substring(4), "UTF-8").getBytes("UTF-8"));
+                    } catch (Exception e) { return false; }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String readBody(InputStream in, int len) throws IOException {
+        if (len <= 0 || len > 4096) return "";
+        byte[] b = new byte[len];
+        int off = 0;
+        while (off < len) {
+            int n = in.read(b, off, len - off);
+            if (n < 0) break;
+            off += n;
+        }
+        return new String(b, 0, off, "UTF-8");
+    }
+
+    // Errors (4xx/5xx) are JSON {"error":..., "status":...}; successes keep their plain body.
     private static void reply(OutputStream os, int code, String reason, String body) throws IOException {
-        reply(os, code, reason, body, "text/plain; charset=UTF-8");
+        if (code >= 400) reply(os, code, reason, "{\"error\":" + jsonStr(body) + ",\"status\":" + code + "}", "application/json; charset=UTF-8");
+        else reply(os, code, reason, body, "text/plain; charset=UTF-8");
     }
 
     private static void reply(OutputStream os, int code, String reason, String body, String type) throws IOException {
@@ -197,6 +227,7 @@ public class Y1WebServer extends Thread {
                 String method = parts[0];
                 String path = parts[1];
                 String authorization = null;
+                String cookie = null;
 
                 int contentLength = 0;
                 boolean hasContentLength = false;
@@ -208,6 +239,8 @@ public class Y1WebServer extends Thread {
                         hasContentLength = contentLength >= 0;
                     } else if (line.regionMatches(true, 0, "Authorization:", 0, 14)) {
                         authorization = line.substring(14).trim();
+                    } else if (line.regionMatches(true, 0, "Cookie:", 0, 7)) {
+                        cookie = line.substring(7).trim();
                     } else if (line.regionMatches(true, 0, "X-Content-SHA256:", 0, 17)) {
                         uploadSha256 = line.substring(17).trim();
                     }
@@ -222,8 +255,7 @@ public class Y1WebServer extends Thread {
 
                 // Optional pairing token: once files/companion-pairing/api-token exists, every /api/ call needs "Authorization: Bearer <token>".
                 String token = apiToken();
-                if (token != null && path.startsWith("/api/") && !java.security.MessageDigest.isEqual(
-                        ("Bearer " + token).getBytes("UTF-8"), String.valueOf(authorization).getBytes("UTF-8"))) {
+                if (token != null && path.startsWith("/api/") && !authorized(token, authorization, cookie)) {
                     reply(os, 401, "Unauthorized", "Unauthorized");
                     drainBody(is, contentLength, 0);
                     return;
@@ -315,6 +347,7 @@ public class Y1WebServer extends Thread {
                             "</div></div>" +
 
                             "<script>" +
+                            "var _f=window.fetch.bind(window);window.fetch=function(u,o){return _f(u,o).then(function(r){if(r.status!==401)return r;var t=prompt('Y1 access token');if(!t)return r;document.cookie='y1t='+encodeURIComponent(t)+'; path=/; SameSite=Strict';return _f(u,o);});};" +
                             "let currentPath = '';" +
                             "function loadList() {" +
                             "  fetch('/api/list?dir=' + encodeURIComponent(currentPath)).then(r=>r.json()).then(data => {" +
@@ -399,7 +432,7 @@ public class Y1WebServer extends Thread {
                             "  var u = document.getElementById('lfmUser').value;" +
                             "  var p = document.getElementById('lfmPass').value;" +
                             "  if(!u || !p) { alert('Please enter both username and password.'); return; }" +
-                            "  fetch('/api/lastfm_login?user=' + encodeURIComponent(u) + '&pass=' + encodeURIComponent(p), {method:'POST'}).then(r=>r.text()).then(res=>{" +
+                            "  fetch('/api/lastfm_login', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'user=' + encodeURIComponent(u) + '&pass=' + encodeURIComponent(p)}).then(r=>r.text()).then(res=>{" +
                             "    if(res === 'OK') { alert('Maloja Logged In Successfully!'); document.getElementById('lfmUser').value=''; document.getElementById('lfmPass').value=''; }" +
                             "    else alert('Login Failed: ' + res);" +
                             "  });" +
@@ -543,14 +576,11 @@ public class Y1WebServer extends Thread {
 
                 // 🚀 [추가] Last.fm API Login via Web
                 else if (method.equals("POST") && path.startsWith("/api/lastfm_login")) {
-                    String q = path.split("\\?")[1];
-                    String[] params = q.split("&");
-                    String user = "", pass = "";
-                    for (String p : params) {
-                        if (p.startsWith("user=")) user = URLDecoder.decode(p.substring(5), "UTF-8");
-                        if (p.startsWith("pass=")) pass = URLDecoder.decode(p.substring(5), "UTF-8");
-                    }
-                    
+                    String form = "?" + readBody(bodyIn, contentLength); // credentials come in the POST body, never the URL
+                    String user = param(form, "user"), pass = param(form, "pass");
+                    if (user == null) user = "";
+                    if (pass == null) pass = "";
+
                     final String[] result = new String[1];
                     final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
                     com.themoon.y1.managers.LastFmManager.getInstance(context).login(user, pass, new com.themoon.y1.managers.LastFmManager.LoginCallback() {
@@ -642,17 +672,17 @@ public class Y1WebServer extends Thread {
                     if (dirStr == null) dirStr = "";
                     if (name == null) name = "unnamed.file";
 
-                    String result;
                     try {
                         if (!hasContentLength) throw new IllegalArgumentException("Missing Content-Length");
                         VerifiedUpload.store(rootFolder, dirStr, name, bodyIn, contentLength, uploadSha256);
-                        result = "200 OK\r\n\r\nOK";
+                        reply(os, 200, "OK", "OK");
                     } catch (IllegalArgumentException | java.io.EOFException e) {
-                        result = "400 Bad Request\r\n\r\n" + e.getMessage();
+                        reply(os, 400, "Bad Request", String.valueOf(e.getMessage()));
+                    } catch (VerifiedUpload.NoSpaceException e) {
+                        reply(os, 507, "Insufficient Storage", "Not enough free space");
                     } catch (IOException e) {
-                        result = "500 Internal Server Error\r\n\r\nCould not save upload";
+                        reply(os, 500, "Internal Server Error", "Could not save upload");
                     }
-                    os.write(("HTTP/1.1 " + result).getBytes("UTF-8"));
                 }
 
                 // [API] save text file (atomic, via VerifiedUpload)
@@ -670,6 +700,8 @@ public class Y1WebServer extends Thread {
                             reply(os, 200, "OK", "OK");
                         } catch (IllegalArgumentException | java.io.EOFException e) {
                             reply(os, 400, "Bad Request", String.valueOf(e.getMessage()));
+                        } catch (VerifiedUpload.NoSpaceException e) {
+                            reply(os, 507, "Insufficient Storage", "Not enough free space");
                         } catch (IOException e) {
                             reply(os, 500, "Internal Server Error", "Could not save file");
                         }

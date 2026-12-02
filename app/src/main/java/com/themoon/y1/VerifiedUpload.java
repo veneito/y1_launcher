@@ -12,6 +12,12 @@ import java.util.Locale;
 final class VerifiedUpload {
     private VerifiedUpload() {}
 
+    static final long MIN_FREE_BYTES = 64L << 20; // always leave this much free on the card
+
+    static final class NoSpaceException extends IOException {
+        NoSpaceException(String m) { super(m); }
+    }
+
     // Removes upload temp files a killed process left behind. Run only while no upload can be active (server start).
     static void sweep(File dir, int depth) {
         File[] files = dir.listFiles();
@@ -43,6 +49,8 @@ final class VerifiedUpload {
         if (!targetDir.isDirectory() && !targetDir.mkdirs() && !targetDir.isDirectory()) {
             throw new IOException("Could not create upload directory");
         }
+
+        if (length > targetDir.getUsableSpace() - MIN_FREE_BYTES) throw new NoSpaceException("Not enough free space");
 
         MessageDigest digest = null;
         if (expectedSha256 != null) {
