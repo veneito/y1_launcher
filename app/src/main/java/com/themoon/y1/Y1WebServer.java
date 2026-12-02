@@ -636,9 +636,9 @@ public class Y1WebServer extends Thread {
                         java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(cache), "UTF-8"));
                         try {
                             boolean first = true;
-                            String line;
-                            while ((line = br.readLine()) != null) {
-                                String[] p = line.split("\\|");
+                            String cl;
+                            while ((cl = br.readLine()) != null) {
+                                String[] p = cl.split("\\|");
                                 if (p.length < 8 || !p[0].equals("M")) continue;
                                 String rel = p[1].startsWith(prefix) ? p[1].substring(prefix.length()) : p[1];
                                 String row = (first ? "" : ",") + "{\"path\":" + jsonStr(rel) + ",\"title\":" + jsonStr(p[2])
