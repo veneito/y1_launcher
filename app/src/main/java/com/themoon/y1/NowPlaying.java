@@ -18,6 +18,12 @@ final class NowPlaying {
         updatedAt = SystemClock.elapsedRealtime();
     }
 
+    /** True while the progress task is ticking (music is playing). */
+    static boolean isPlaying() {
+        long at = updatedAt;
+        return at != 0 && SystemClock.elapsedRealtime() - at < 5000;
+    }
+
     /** null if nothing has played since boot. "playing" = the progress task ticked in the last 5 s. */
     static JSONObject toJson() throws JSONException {
         long at = updatedAt;

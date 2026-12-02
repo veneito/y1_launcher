@@ -632,6 +632,7 @@ public class Y1WebServer extends Thread {
                     if (!cache.isFile()) { reply(os, 404, "Not Found", "Library not scanned yet"); }
                     else {
                         String prefix = rootFolder.getCanonicalPath() + "/";
+                        DurationIndex.start(context.getFilesDir(), rootFolder);
                         os.write("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=UTF-8\r\nConnection: close\r\n\r\n{\"songs\":[".getBytes("UTF-8"));
                         java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(cache), "UTF-8"));
                         try {
@@ -642,7 +643,8 @@ public class Y1WebServer extends Thread {
                                 if (p.length < 8 || !p[0].equals("M")) continue;
                                 String rel = p[1].startsWith(prefix) ? p[1].substring(prefix.length()) : p[1];
                                 String row = (first ? "" : ",") + "{\"path\":" + jsonStr(rel) + ",\"title\":" + jsonStr(p[2])
-                                    + ",\"artist\":" + jsonStr(p[3]) + ",\"album\":" + jsonStr(p[4]) + ",\"year\":" + jsonStr(p[5]) + "}";
+                                    + ",\"artist\":" + jsonStr(p[3]) + ",\"album\":" + jsonStr(p[4]) + ",\"year\":" + jsonStr(p[5])
+                                    + ",\"seconds\":" + DurationIndex.seconds(rel, new File(rootFolder, rel).length()) + "}";
                                 os.write(row.getBytes("UTF-8"));
                                 first = false;
                             }
