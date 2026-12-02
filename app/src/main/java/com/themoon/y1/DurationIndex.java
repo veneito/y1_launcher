@@ -72,7 +72,7 @@ final class DurationIndex {
         try {
             String line;
             while ((line = br.readLine()) != null) {
-                String[] p = line.split("\|");
+                String[] p = line.split("\\|");
                 if (p.length >= 8 && p[0].equals("M") && p[1].startsWith(prefix)) todo.add(p[1].substring(prefix.length()));
             }
         } finally {
