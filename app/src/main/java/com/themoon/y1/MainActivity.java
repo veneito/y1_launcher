@@ -13610,6 +13610,7 @@ public class MainActivity extends Activity {
     // ⭕ [아래 코드로 덮어쓰기]
     @Override
     protected void onDestroy() {
+        if (webServer != null) webServer.stopServer();
         super.onDestroy();
         if (externalSdMountMonitor != null) {
             externalSdMountMonitor.stop();

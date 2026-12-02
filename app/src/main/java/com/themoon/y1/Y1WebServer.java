@@ -6,7 +6,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
@@ -14,7 +16,8 @@ import java.util.Locale;
 
 public class Y1WebServer extends Thread {
     private ServerSocket serverSocket;
-    private boolean running = true;
+    private volatile boolean running = true;
+    private CompanionStatusServer companionStatus;
     private File rootFolder;
     private Context context;
 
@@ -26,16 +29,27 @@ public class Y1WebServer extends Thread {
 
     public void run() {
         try {
-            serverSocket = new ServerSocket(8080);
+            synchronized (this) {
+                if (!running) return;
+                serverSocket = new ServerSocket(8080);
+                String wifiAddress = getLocalIpAddress();
+                if (!"0.0.0.0".equals(wifiAddress) && !"Unknown IP".equals(wifiAddress)) {
+                    companionStatus = new CompanionStatusServer(context, rootFolder,
+                            InetAddress.getByName(wifiAddress));
+                    companionStatus.start();
+                }
+            }
             while (running) {
                 Socket socket = serverSocket.accept();
+                if (activeConnections.incrementAndGet() > 16) { activeConnections.decrementAndGet(); try { socket.close(); } catch (Exception e) {} continue; }
                 new Thread(new RequestHandler(socket)).start();
             }
         } catch (Exception e) {}
     }
 
-    public void stopServer() {
+    public synchronized void stopServer() {
         running = false;
+        if (companionStatus != null) companionStatus.stopServer();
         try { if (serverSocket != null) serverSocket.close(); } catch(Exception e){}
     }
 
@@ -45,6 +59,60 @@ public class Y1WebServer extends Thread {
             int ipAddress = wm.getConnectionInfo().getIpAddress();
             return String.format(Locale.US, "%d.%d.%d.%d", (ipAddress & 0xff), (ipAddress >> 8 & 0xff), (ipAddress >> 16 & 0xff), (ipAddress >> 24 & 0xff));
         } catch (Exception ex) { return "Unknown IP"; }
+    }
+
+    private final java.util.concurrent.atomic.AtomicInteger activeConnections = new java.util.concurrent.atomic.AtomicInteger();
+
+    // Canonical file under the media root (the root itself allowed), or null if the path escapes it.
+    private File resolve(String rel) throws IOException {
+        File root = rootFolder.getCanonicalFile();
+        File f = new File(root, rel == null ? "" : rel).getCanonicalFile();
+        return f.equals(root) || f.getPath().startsWith(root.getPath() + File.separator) ? f : null;
+    }
+
+    private static String param(String path, String key) {
+        int q = path.indexOf('?');
+        if (q < 0) return null;
+        for (String p : path.substring(q + 1).split("&")) {
+            int eq = p.indexOf('=');
+            if (eq > 0 && p.substring(0, eq).equals(key)) {
+                try { return URLDecoder.decode(p.substring(eq + 1), "UTF-8"); } catch (Exception e) { return null; }
+            }
+        }
+        return null;
+    }
+
+    private static boolean badName(String n) {
+        return n == null || n.isEmpty() || n.equals(".") || n.equals("..") || n.indexOf('/') >= 0 || n.indexOf('\\') >= 0;
+    }
+
+    private String apiToken() {
+        try {
+            File f = new File(new File(context.getFilesDir(), "companion-pairing"), "api-token");
+            if (!f.isFile() || f.length() > 256) return null;
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(f), "UTF-8"));
+            try { String t = r.readLine(); return t == null || t.trim().isEmpty() ? null : t.trim(); } finally { r.close(); }
+        } catch (Exception e) { return null; }
+    }
+
+    private static void reply(OutputStream os, int code, String reason, String body) throws IOException {
+        reply(os, code, reason, body, "text/plain; charset=UTF-8");
+    }
+
+    private static void reply(OutputStream os, int code, String reason, String body, String type) throws IOException {
+        byte[] b = body.getBytes("UTF-8");
+        os.write(("HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: " + type + "\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+        os.write(b);
+    }
+
+    private static void sendFile(OutputStream os, File f, String extraHeaders) throws IOException {
+        os.write(("HTTP/1.1 200 OK\r\n" + extraHeaders + "Content-Length: " + f.length() + "\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+        FileInputStream fis = new FileInputStream(f);
+        try {
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = fis.read(buffer)) != -1) os.write(buffer, 0, n);
+        } finally { fis.close(); }
     }
 
     private void deleteFileOrFolder(File fileOrDirectory) {
@@ -69,6 +137,7 @@ public class Y1WebServer extends Thread {
             while ((c = is.read()) != -1) {
                 if (c == '\r') continue;
                 if (c == '\n') break;
+                if (sb.length() >= 8192) throw new java.io.IOException("Header line too long");
                 sb.append((char) c);
             }
             return sb.toString();
@@ -76,6 +145,7 @@ public class Y1WebServer extends Thread {
 
         public void run() {
             try {
+                socket.setSoTimeout(30000);
                 InputStream is = socket.getInputStream();
                 OutputStream os = socket.getOutputStream();
 
@@ -83,15 +153,32 @@ public class Y1WebServer extends Thread {
                 if (requestLine == null || requestLine.isEmpty()) return;
 
                 String[] parts = requestLine.split(" ");
+                if (parts.length < 2) { reply(os, 400, "Bad Request", "Bad request line"); return; }
                 String method = parts[0];
                 String path = parts[1];
+                String authorization = null;
 
                 int contentLength = 0;
+                boolean hasContentLength = false;
+                String uploadSha256 = null;
                 String line;
                 while (!(line = readHeaderLine(is)).isEmpty()) {
                     if (line.toLowerCase().startsWith("content-length:")) {
-                        contentLength = Integer.parseInt(line.split(":")[1].trim());
+                        try { contentLength = Integer.parseInt(line.substring(15).trim()); } catch (NumberFormatException e) { contentLength = -1; }
+                        hasContentLength = contentLength >= 0;
+                    } else if (line.regionMatches(true, 0, "Authorization:", 0, 14)) {
+                        authorization = line.substring(14).trim();
+                    } else if (line.regionMatches(true, 0, "X-Content-SHA256:", 0, 17)) {
+                        uploadSha256 = line.substring(17).trim();
                     }
+                }
+
+                // Optional pairing token: once files/companion-pairing/api-token exists, every /api/ call needs "Authorization: Bearer <token>".
+                String token = apiToken();
+                if (token != null && path.startsWith("/api/") && !java.security.MessageDigest.isEqual(
+                        ("Bearer " + token).getBytes("UTF-8"), String.valueOf(authorization).getBytes("UTF-8"))) {
+                    reply(os, 401, "Unauthorized", "Unauthorized");
+                    return;
                 }
 
                 // 1️⃣ 화면 UI 전송 (프론트엔드 - 인라인 플레이어 + 🚀 텍스트 에디터 탑재 + 🚀 드래그 앤 드롭 지원)
@@ -343,79 +430,67 @@ public class Y1WebServer extends Thread {
 
                     os.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n" + html).getBytes("UTF-8"));
                 }
-                // 2️⃣ [API] 파일 및 폴더 리스트 응답 (JSON 형식)
+// [API] list
                 else if (method.equals("GET") && path.startsWith("/api/list")) {
-                    String q = path.contains("?") ? path.split("\\?")[1] : "";
-                    String dirStr = "";
-                    if (q.startsWith("dir=")) dirStr = URLDecoder.decode(q.substring(4), "UTF-8");
-
-                    File targetDir = dirStr.isEmpty() ? rootFolder : new File(rootFolder, dirStr);
-                    StringBuilder json = new StringBuilder("[");
-
-                    if (targetDir.exists() && targetDir.isDirectory()) {
+                    String dirStr = param(path, "dir");
+                    File targetDir = resolve(dirStr == null ? "" : dirStr);
+                    if (targetDir == null) { reply(os, 403, "Forbidden", "Path outside media root"); }
+                    else if (!targetDir.isDirectory()) { reply(os, 404, "Not Found", "Not a directory"); }
+                    else {
                         File[] files = targetDir.listFiles();
+                        StringBuilder json = new StringBuilder("[");
                         if (files != null) {
                             for (int i=0; i<2; i++) {
                                 for (File f : files) {
                                     boolean isDir = f.isDirectory();
                                     if ((i == 0 && isDir) || (i == 1 && !isDir)) {
                                         if (json.length() > 1) json.append(",");
-                                        json.append("{\"name\":\"").append(f.getName().replace("\"", "\\\"")).append("\",\"isDir\":").append(isDir).append(",\"size\":").append(isDir ? 0 : f.length()).append("}");
+                                        json.append("{\"name\":\"").append(f.getName().replace("\\", "\\\\").replace("\"", "\\\"")).append("\",\"isDir\":").append(isDir).append(",\"size\":").append(isDir ? 0 : f.length()).append("}");
                                     }
                                 }
                             }
                         }
+                        json.append("]");
+                        reply(os, 200, "OK", json.toString(), "application/json; charset=UTF-8");
                     }
-                    json.append("]");
-                    os.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + json.toString()).getBytes("UTF-8"));
                 }
 
-                // 3️⃣ [API] 폴더 생성
+                // [API] create folder
                 else if (method.equals("POST") && path.startsWith("/api/create")) {
-                    String q = path.split("\\?")[1];
-                    String[] params = q.split("&");
-                    String dirStr = "", name = "";
-                    for (String p : params) {
-                        if (p.startsWith("dir=")) dirStr = URLDecoder.decode(p.substring(4), "UTF-8");
-                        if (p.startsWith("name=")) name = URLDecoder.decode(p.substring(5), "UTF-8");
+                    String dirStr = param(path, "dir"), name = param(path, "name");
+                    File targetDir = resolve(dirStr == null ? "" : dirStr);
+                    if (targetDir == null || badName(name)) { reply(os, 400, "Bad Request", "Invalid path or name"); }
+                    else {
+                        File newDir = new File(targetDir, name);
+                        if (newDir.isDirectory() || newDir.mkdirs()) reply(os, 200, "OK", "OK");
+                        else reply(os, 500, "Internal Server Error", "Could not create folder");
                     }
-                    File targetDir = dirStr.isEmpty() ? rootFolder : new File(rootFolder, dirStr);
-                    File newDir = new File(targetDir, name);
-                    newDir.mkdirs();
-                    os.write("HTTP/1.1 200 OK\r\n\r\nOK".getBytes("UTF-8"));
                 }
 
-                // 4️⃣ [API] 파일 및 폴더 삭제
+                // [API] delete (never the media root itself)
                 else if (method.equals("POST") && path.startsWith("/api/delete")) {
-                    String q = path.split("\\?")[1];
-                    String targetPath = URLDecoder.decode(q.substring(5), "UTF-8");
-                    File targetFile = new File(rootFolder, targetPath);
-                    if (targetFile.exists()) {
-                        deleteFileOrFolder(targetFile);
+                    File target = resolve(param(path, "path"));
+                    if (target == null || target.equals(rootFolder.getCanonicalFile()) || param(path, "path").isEmpty()) { reply(os, 400, "Bad Request", "Invalid path"); }
+                    else if (!target.exists()) { reply(os, 404, "Not Found", "Not Found"); }
+                    else {
+                        deleteFileOrFolder(target);
+                        if (target.exists()) reply(os, 500, "Internal Server Error", "Could not delete");
+                        else reply(os, 200, "OK", "OK");
                     }
-                    os.write("HTTP/1.1 200 OK\r\n\r\nOK".getBytes("UTF-8"));
                 }
 
-                // 🚀 [수정 5] [API] 파일 및 폴더 이름 변경 (Rename) 엔진 장착!
+                // [API] rename
                 else if (method.equals("POST") && path.startsWith("/api/rename")) {
-                    String q = path.split("\\?")[1];
-                    String[] params = q.split("&");
-                    String dirStr = "", oldName = "", newName = "";
-                    for (String p : params) {
-                        if (p.startsWith("dir=")) dirStr = URLDecoder.decode(p.substring(4), "UTF-8");
-                        if (p.startsWith("old=")) oldName = URLDecoder.decode(p.substring(4), "UTF-8");
-                        if (p.startsWith("new=")) newName = URLDecoder.decode(p.substring(4), "UTF-8");
+                    String dirStr = param(path, "dir"), oldName = param(path, "old"), newName = param(path, "new");
+                    File targetDir = resolve(dirStr == null ? "" : dirStr);
+                    if (targetDir == null || badName(oldName) || badName(newName)) { reply(os, 400, "Bad Request", "Invalid path or name"); }
+                    else {
+                        File oldFile = new File(targetDir, oldName), newFile = new File(targetDir, newName);
+                        if (!oldFile.exists()) reply(os, 404, "Not Found", "Not Found");
+                        else if (newFile.exists()) reply(os, 409, "Conflict", "Name already exists");
+                        else if (oldFile.renameTo(newFile)) reply(os, 200, "OK", "OK");
+                        else reply(os, 500, "Internal Server Error", "Could not rename");
                     }
-
-                    File targetDir = dirStr.isEmpty() ? rootFolder : new File(rootFolder, dirStr);
-                    File oldFile = new File(targetDir, oldName);
-                    File newFile = new File(targetDir, newName);
-
-                    // 기존 파일이 존재하고 새 이름의 파일이 없을 때만 안전하게 이름 변경 실행
-                    if (oldFile.exists() && !newFile.exists()) {
-                        oldFile.renameTo(newFile);
-                    }
-                    os.write("HTTP/1.1 200 OK\r\n\r\nOK".getBytes("UTF-8"));
                 }
 
                 // 🚀 [추가] Last.fm API Login via Web
@@ -449,15 +524,13 @@ public class Y1WebServer extends Thread {
                     os.write(("HTTP/1.1 200 OK\r\n\r\n" + result[0]).getBytes("UTF-8"));
                 }
 
-                // 5️⃣ [API] 파일 읽기 (스트리밍, 다운로드, 코드 불러오기)
+                // [API] read file
                 else if (method.equals("GET") && path.startsWith("/api/file")) {
-                    String q = path.split("\\?")[1];
-                    String targetPath = URLDecoder.decode(q.substring(5), "UTF-8");
-                    File targetFile = new File(rootFolder, targetPath);
-
-                    if (!targetFile.exists() || targetFile.isDirectory()) {
-                        os.write("HTTP/1.1 404 Not Found\r\n\r\nNot Found".getBytes("UTF-8"));
-                    } else {
+                    String rel = param(path, "path");
+                    File targetFile = rel == null ? null : resolve(rel);
+                    if (targetFile == null) { reply(os, 403, "Forbidden", "Path outside media root"); }
+                    else if (!targetFile.exists() || targetFile.isDirectory()) { reply(os, 404, "Not Found", "Not Found"); }
+                    else {
                         String mimeType = "application/octet-stream";
                         String lowerName = targetFile.getName().toLowerCase();
                         if (lowerName.endsWith(".mp3")) mimeType = "audio/mpeg";
@@ -468,115 +541,66 @@ public class Y1WebServer extends Thread {
                         else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) mimeType = "image/jpeg";
                         else if (lowerName.endsWith(".png")) mimeType = "image/png";
                         else if (lowerName.endsWith(".json")) mimeType = "application/json";
-                            // 🚀 [수정 2] 방금 추가한 파일들도 브라우저가 순수한 '글자'로 인식해서 에디터 창에 띄우도록 명시!
                         else if (lowerName.endsWith(".txt") || lowerName.endsWith(".m3u") || lowerName.endsWith(".m3u8") || lowerName.endsWith(".eq")) mimeType = "text/plain";
-
-                        String header = "HTTP/1.1 200 OK\r\n" +
-                                "Content-Type: " + mimeType + "\r\n" +
-                                "Content-Length: " + targetFile.length() + "\r\n" +
-                                "Accept-Ranges: bytes\r\n\r\n";
-                        os.write(header.getBytes("UTF-8"));
-
-                        FileInputStream fis = new FileInputStream(targetFile);
-                        byte[] buffer = new byte[8192];
-                        int bytesRead;
-                        while ((bytesRead = fis.read(buffer)) != -1) {
-                            os.write(buffer, 0, bytesRead);
-                        }
-                        fis.close();
+                        sendFile(os, targetFile, "Content-Type: " + mimeType + "\r\n");
                     }
                 }
 
                 // 6️⃣ [API] 파일 업로드
                 else if (method.equals("POST") && path.startsWith("/api/upload")) {
-                    String q = path.split("\\?")[1];
-                    String[] params = q.split("&");
-                    String dirStr = "", name = "unnamed.file";
-                    for (String p : params) {
-                        if (p.startsWith("dir=")) dirStr = URLDecoder.decode(p.substring(4), "UTF-8");
-                        if (p.startsWith("name=")) name = URLDecoder.decode(p.substring(5), "UTF-8");
-                    }
+                    String dirStr = param(path, "dir"), name = param(path, "name");
+                    if (dirStr == null) dirStr = "";
+                    if (name == null) name = "unnamed.file";
 
-                    File targetDir = dirStr.isEmpty() ? rootFolder : new File(rootFolder, dirStr);
-                    if (!targetDir.exists()) targetDir.mkdirs();
-                    File outFile = new File(targetDir, name);
-                    // Stage beside the target so a dropped connection never leaves a truncated song in place
-                    File partFile = new File(targetDir, name + ".part");
-
-                    FileOutputStream fos = new FileOutputStream(partFile);
-                    byte[] buffer = new byte[8192];
-                    int bytesRead;
-                    int totalRead = 0;
+                    String result;
                     try {
-                        while (totalRead < contentLength && (bytesRead = is.read(buffer, 0, Math.min(buffer.length, contentLength - totalRead))) != -1) {
-                            fos.write(buffer, 0, bytesRead);
-                            totalRead += bytesRead;
-                        }
-                        fos.flush();
-                        try { fos.getFD().sync(); } catch(Exception e){}
-                    } finally {
-                        fos.close();
-                        if (totalRead != contentLength) partFile.delete();
+                        if (!hasContentLength) throw new IllegalArgumentException("Missing Content-Length");
+                        VerifiedUpload.store(rootFolder, dirStr, name, is, contentLength, uploadSha256);
+                        result = "200 OK\r\n\r\nOK";
+                    } catch (IllegalArgumentException | java.io.EOFException e) {
+                        result = "400 Bad Request\r\n\r\n" + e.getMessage();
+                    } catch (IOException e) {
+                        result = "500 Internal Server Error\r\n\r\nCould not save upload";
                     }
-
-                    // vfat rename won't overwrite, so the old copy goes only once the new one is complete
-                    if (totalRead == contentLength && (!outFile.exists() || outFile.delete()) && partFile.renameTo(outFile)) {
-                        os.write("HTTP/1.1 200 OK\r\n\r\nOK".getBytes("UTF-8"));
-                    } else {
-                        partFile.delete();
-                        os.write(("HTTP/1.1 400 Bad Request\r\n\r\nIncomplete upload: " + totalRead + " of " + contentLength + " bytes").getBytes("UTF-8"));
-                    }
+                    os.write(("HTTP/1.1 " + result).getBytes("UTF-8"));
                 }
 
-                // 7️⃣ [API] 🚀 텍스트 파일 저장 (코드 에디터에서 전송된 텍스트를 기기에 덮어쓰기)
+                // [API] save text file (atomic, via VerifiedUpload)
                 else if (method.equals("POST") && path.startsWith("/api/save")) {
-                    String q = path.split("\\?")[1];
-                    String targetPath = URLDecoder.decode(q.substring(5), "UTF-8");
-                    File targetFile = new File(rootFolder, targetPath);
-
-                    FileOutputStream fos = new FileOutputStream(targetFile);
-                    byte[] buffer = new byte[8192];
-                    int bytesRead;
-                    int totalRead = 0;
-                    // 전달받은 텍스트 몸통(Body)을 파일로 그대로 쭉 밀어 넣습니다.
-                    while (totalRead < contentLength && (bytesRead = is.read(buffer, 0, Math.min(buffer.length, contentLength - totalRead))) != -1) {
-                        fos.write(buffer, 0, bytesRead);
-                        totalRead += bytesRead;
-                    }
-                    fos.flush();
-                    try { fos.getFD().sync(); } catch(Exception e){}
-                    fos.close();
-
-                    os.write("HTTP/1.1 200 OK\r\n\r\nOK".getBytes("UTF-8"));
-                }
-                else if (method.equals("GET") && path.startsWith("/api/download")) {
-                    String q = path.split("\\?")[1];
-                    String targetPath = URLDecoder.decode(q.substring(5), "UTF-8");
-                    File targetFile = new File(rootFolder, targetPath);
-
-                    if (!targetFile.exists() || targetFile.isDirectory()) {
-                        os.write("HTTP/1.1 404 Not Found\r\n\r\nNot Found".getBytes("UTF-8"));
-                    } else {
-                        // 💡 브라우저가 화면에 재생하지 않고 "무조건 파일로 저장"하게 만드는 Content-Disposition 헤더!
-                        String header = "HTTP/1.1 200 OK\r\n" +
-                                "Content-Type: application/octet-stream\r\n" +
-                                "Content-Disposition: attachment; filename=\"" + targetFile.getName() + "\"\r\n" +
-                                "Content-Length: " + targetFile.length() + "\r\n" +
-                                "Accept-Ranges: bytes\r\n\r\n";
-                        os.write(header.getBytes("UTF-8"));
-
-                        FileInputStream fis = new FileInputStream(targetFile);
-                        byte[] buffer = new byte[8192];
-                        int bytesRead;
-                        while ((bytesRead = fis.read(buffer)) != -1) {
-                            os.write(buffer, 0, bytesRead);
+                    String rel = param(path, "path");
+                    File target = rel == null || rel.isEmpty() ? null : resolve(rel);
+                    if (target == null || target.isDirectory() || !hasContentLength) { reply(os, 400, "Bad Request", "Invalid path or missing Content-Length"); }
+                    else if (contentLength > 1048576) { reply(os, 413, "Payload Too Large", "Text files are limited to 1 MiB"); }
+                    else {
+                        File parent = target.getParentFile();
+                        String root = rootFolder.getCanonicalPath();
+                        String dir = parent.getPath().length() > root.length() ? parent.getPath().substring(root.length() + 1) : "";
+                        try {
+                            VerifiedUpload.store(rootFolder, dir, target.getName(), is, contentLength, uploadSha256);
+                            reply(os, 200, "OK", "OK");
+                        } catch (IllegalArgumentException | java.io.EOFException e) {
+                            reply(os, 400, "Bad Request", String.valueOf(e.getMessage()));
+                        } catch (IOException e) {
+                            reply(os, 500, "Internal Server Error", "Could not save file");
                         }
-                        fis.close();
                     }
+                }
+
+                // [API] download
+                else if (method.equals("GET") && path.startsWith("/api/download")) {
+                    String rel = param(path, "path");
+                    File targetFile = rel == null ? null : resolve(rel);
+                    if (targetFile == null) { reply(os, 403, "Forbidden", "Path outside media root"); }
+                    else if (!targetFile.exists() || targetFile.isDirectory()) { reply(os, 404, "Not Found", "Not Found"); }
+                    else sendFile(os, targetFile, "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"" + targetFile.getName().replace("\"", "").replace("\r", "").replace("\n", "") + "\"\r\n");
+                }
+                else {
+                    reply(os, 404, "Not Found", "Unknown endpoint");
                 }
                 os.flush();
             } catch (Exception e) {}
             finally {
+                activeConnections.decrementAndGet();
                 try { socket.close(); } catch (Exception e) {}
             }
         }
