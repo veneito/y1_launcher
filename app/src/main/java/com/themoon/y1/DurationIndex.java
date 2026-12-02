@@ -23,7 +23,7 @@ final class DurationIndex {
     private DurationIndex() {}
 
     private static final Map<String, long[]> known = new ConcurrentHashMap<String, long[]>(); // rel -> {size, seconds}
-    private static boolean started;
+    private static boolean running;
 
     /** Seconds for a file, or 0 if not known yet (or the file changed since). */
     static int seconds(String rel, long size) {
@@ -33,8 +33,8 @@ final class DurationIndex {
 
     /** Starts the background scan once per process. libraryCache = files/library_cache.txt ("M|/abs/path|..."). */
     static synchronized void start(final File filesDir, final File root) {
-        if (started) return;
-        started = true;
+        if (running) return; // a new pass starts on the next request, so later syncs get measured too
+        running = true;
         Thread t = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -42,6 +42,8 @@ final class DurationIndex {
                 try {
                     scan(filesDir, root);
                 } catch (Exception ignored) {
+                } finally {
+                    synchronized (DurationIndex.class) { running = false; }
                 }
             }
         }, "duration-index");
@@ -64,25 +66,15 @@ final class DurationIndex {
                 br.close();
             }
         }
-        String prefix = root.getCanonicalPath() + "/";
-        File lib = new File(filesDir, "library_cache.txt");
-        if (!lib.isFile()) return;
+        // walk Music/ itself: songs synced after the launcher's last library scan are not in library_cache.txt
         java.util.List<String> todo = new java.util.ArrayList<String>();
-        BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(lib), "UTF-8"));
-        try {
-            String line;
-            while ((line = br.readLine()) != null) {
-                String[] p = line.split("\\|");
-                if (p.length >= 8 && p[0].equals("M") && p[1].startsWith(prefix)) todo.add(p[1].substring(prefix.length()));
-            }
-        } finally {
-            br.close();
-        }
+        walk(new File(root, "Music"), "Music/", todo);
         int sinceSave = 0;
         for (String rel : todo) {
             File f = new File(root, rel);
             long size = f.length();
-            if (size == 0 || seconds(rel, size) > 0) continue;
+            long[] had = known.get(rel);
+            if (size == 0 || (had != null && had[0] == size)) continue; // measured, or unreadable (e.g. opus): not retried this run
             while (NowPlaying.isPlaying()) Thread.sleep(10000); // never compete with playback
             int sec = readSeconds(f);
             known.put(rel, new long[]{size, sec}); // 0 = unreadable; not retried this run
@@ -91,6 +83,20 @@ final class DurationIndex {
         }
         save(cache);
     }
+
+    private static void walk(File dir, String rel, java.util.List<String> out) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return;
+        for (File k : kids) {
+            if (k.isDirectory()) { if (!k.getName().startsWith(".")) walk(k, rel + k.getName() + "/", out); continue; }
+            String n = k.getName().toLowerCase(java.util.Locale.US);
+            if (n.endsWith(".mp3") || n.endsWith(".ogg") || n.endsWith(".opus") || n.endsWith(".flac") || n.endsWith(".m4a")
+                    || n.endsWith(".wav") || n.endsWith(".aac") || n.endsWith(".wma")) out.add(rel + k.getName());
+        }
+    }
+
+    /** Every measured file as rel path -> {size, seconds}, for the endpoint. */
+    static Map<String, long[]> entries() { return known; }
 
     private static int readSeconds(File f) {
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();

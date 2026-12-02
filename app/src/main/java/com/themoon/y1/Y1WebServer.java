@@ -649,7 +649,15 @@ public class Y1WebServer extends Thread {
                                 first = false;
                             }
                         } finally { br.close(); }
-                        os.write("]}".getBytes("UTF-8"));
+                        // lengths of every file under Music/, including songs the launcher has not scanned yet
+                        StringBuilder durs = new StringBuilder("],\"durations\":{");
+                        boolean firstDur = true;
+                        for (java.util.Map.Entry<String, long[]> e : DurationIndex.entries().entrySet()) {
+                            if (e.getValue()[1] <= 0 || new File(rootFolder, e.getKey()).length() != e.getValue()[0]) continue;
+                            durs.append(firstDur ? "" : ",").append(jsonStr(e.getKey())).append(':').append(e.getValue()[1]);
+                            firstDur = false;
+                        }
+                        os.write(durs.append("}}").toString().getBytes("UTF-8"));
                     }
                 }
 
