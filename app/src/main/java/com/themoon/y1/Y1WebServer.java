@@ -122,6 +122,19 @@ public class Y1WebServer extends Thread {
         }
     }
 
+    // Discards what is left of a request body (at most 1 GiB; the socket's 30 s read timeout bounds a stalled client).
+    private static void drainBody(InputStream in, long total, long alreadyRead) {
+        long left = Math.min(total - alreadyRead, 1L << 30);
+        byte[] buf = new byte[8192];
+        try {
+            while (left > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, left));
+                if (n < 0) break;
+                left -= n;
+            }
+        } catch (IOException ignored) {}
+    }
+
     private static void reply(OutputStream os, int code, String reason, String body) throws IOException {
         reply(os, code, reason, body, "text/plain; charset=UTF-8");
     }
@@ -200,11 +213,19 @@ public class Y1WebServer extends Thread {
                     }
                 }
 
+                // Body reads are counted so an early reply can drain the rest: closing with unread data resets the connection.
+                final long[] bodyRead = {0};
+                InputStream bodyIn = new java.io.FilterInputStream(is) {
+                    @Override public int read() throws IOException { int b = super.read(); if (b >= 0) bodyRead[0]++; return b; }
+                    @Override public int read(byte[] buf, int off, int len) throws IOException { int n = super.read(buf, off, len); if (n > 0) bodyRead[0] += n; return n; }
+                };
+
                 // Optional pairing token: once files/companion-pairing/api-token exists, every /api/ call needs "Authorization: Bearer <token>".
                 String token = apiToken();
                 if (token != null && path.startsWith("/api/") && !java.security.MessageDigest.isEqual(
                         ("Bearer " + token).getBytes("UTF-8"), String.valueOf(authorization).getBytes("UTF-8"))) {
                     reply(os, 401, "Unauthorized", "Unauthorized");
+                    drainBody(is, contentLength, 0);
                     return;
                 }
 
@@ -624,7 +645,7 @@ public class Y1WebServer extends Thread {
                     String result;
                     try {
                         if (!hasContentLength) throw new IllegalArgumentException("Missing Content-Length");
-                        VerifiedUpload.store(rootFolder, dirStr, name, is, contentLength, uploadSha256);
+                        VerifiedUpload.store(rootFolder, dirStr, name, bodyIn, contentLength, uploadSha256);
                         result = "200 OK\r\n\r\nOK";
                     } catch (IllegalArgumentException | java.io.EOFException e) {
                         result = "400 Bad Request\r\n\r\n" + e.getMessage();
@@ -645,7 +666,7 @@ public class Y1WebServer extends Thread {
                         String root = rootFolder.getCanonicalPath();
                         String dir = parent.getPath().length() > root.length() ? parent.getPath().substring(root.length() + 1) : "";
                         try {
-                            VerifiedUpload.store(rootFolder, dir, target.getName(), is, contentLength, uploadSha256);
+                            VerifiedUpload.store(rootFolder, dir, target.getName(), bodyIn, contentLength, uploadSha256);
                             reply(os, 200, "OK", "OK");
                         } catch (IllegalArgumentException | java.io.EOFException e) {
                             reply(os, 400, "Bad Request", String.valueOf(e.getMessage()));
@@ -667,6 +688,7 @@ public class Y1WebServer extends Thread {
                     reply(os, 404, "Not Found", "Unknown endpoint");
                 }
                 os.flush();
+                if (method.equals("POST") && hasContentLength) drainBody(is, contentLength, bodyRead[0]);
             } catch (Exception e) {}
             finally {
                 activeConnections.decrementAndGet();
