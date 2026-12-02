@@ -626,6 +626,31 @@ public class Y1WebServer extends Thread {
                     }
                 }
 
+                // [API] v1 library: the tags the launcher already read (files/library_cache.txt, "M|path|title|artist|album|year|genre|track")
+                else if (method.equals("GET") && path.startsWith("/api/v1/library")) {
+                    File cache = new File(context.getFilesDir(), "library_cache.txt");
+                    if (!cache.isFile()) { reply(os, 404, "Not Found", "Library not scanned yet"); }
+                    else {
+                        String prefix = rootFolder.getCanonicalPath() + "/";
+                        os.write("HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=UTF-8\r\nConnection: close\r\n\r\n{\"songs\":[".getBytes("UTF-8"));
+                        java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(cache), "UTF-8"));
+                        try {
+                            boolean first = true;
+                            String line;
+                            while ((line = br.readLine()) != null) {
+                                String[] p = line.split("\\|");
+                                if (p.length < 8 || !p[0].equals("M")) continue;
+                                String rel = p[1].startsWith(prefix) ? p[1].substring(prefix.length()) : p[1];
+                                String row = (first ? "" : ",") + "{\"path\":" + jsonStr(rel) + ",\"title\":" + jsonStr(p[2])
+                                    + ",\"artist\":" + jsonStr(p[3]) + ",\"album\":" + jsonStr(p[4]) + ",\"year\":" + jsonStr(p[5]) + "}";
+                                os.write(row.getBytes("UTF-8"));
+                                first = false;
+                            }
+                        } finally { br.close(); }
+                        os.write("]}".getBytes("UTF-8"));
+                    }
+                }
+
                 // [API] v1 SHA-256 of one file
                 else if (method.equals("GET") && path.startsWith("/api/v1/hash")) {
                     String rel = param(path, "path");
