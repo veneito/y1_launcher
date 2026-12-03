@@ -6703,17 +6703,19 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         iconLp.rightMargin = (int) (15 * d);
         final boolean tiled = tileColor != 0;
+        final boolean plainIcon = tiled && tileColor != 0xFF2A2A2A; // Sonora-style menus: plain muted icon; only cover thumbnails keep a tile
+        final int iconIdle = ThemeManager.getTextColorSecondary();
         if (tiled) {
             int t = (int) (34 * d);
             iconLp = new LinearLayout.LayoutParams(t, t);
             iconLp.rightMargin = (int) (14 * d);
             GradientDrawable tile = new GradientDrawable();
-            tile.setColor(tileColor);
+            tile.setColor(plainIcon ? 0 : tileColor);
             tile.setCornerRadius(8 * d);
             tvIcon.setBackground(tile);
             tvIcon.setGravity(Gravity.CENTER);
-            tvIcon.setTextSize(19f);
-            tvIcon.setTextColor(0xFFFFFFFF);
+            tvIcon.setTextSize(plainIcon ? 22f : 19f);
+            tvIcon.setTextColor(plainIcon ? iconIdle : 0xFFFFFFFF);
             rowButton.setPadding((int) (12 * d), (int) (7 * d), padRight, (int) (7 * d));
         }
         tvIcon.setLayoutParams(iconLp);
@@ -6757,7 +6759,7 @@ public class MainActivity extends Activity {
             public void onFocusChange(View v, boolean hasFocus) {
                 if (hasFocus) {
                     rowButton.setBackground(focusedBg);
-                    if (!tiled) tvIcon.setTextColor(ThemeManager.getListButtonFocusedTextColor());
+                    if (!tiled || plainIcon) tvIcon.setTextColor(ThemeManager.getListButtonFocusedTextColor());
                     tvText.setTextColor(ThemeManager.getListButtonFocusedTextColor());
                     tvText.setSelected(true); // 🚀 휠이 닿으면 텍스트가 흐르기 시작!
                     if (inLongList(rowButton)) showFastScrollLetter(tvText.getText().toString()); // fork: not in short menus
@@ -6765,6 +6767,7 @@ public class MainActivity extends Activity {
                     // 🚀 [포커스 복구 버그 완전 해결] 포커스가 빠져나갈 때 흰색으로 리셋되지 않고, 처음에 칠했던 색상으로 정확히 복귀합니다!
                     rowButton.setBackground(normalBg);
                     if (!tiled) tvIcon.setTextColor(normalColor);
+                    else if (plainIcon) tvIcon.setTextColor(iconIdle);
                     tvText.setTextColor(normalColor);
                     tvText.setSelected(false); // 🚀 휠이 벗어나면 텍스트 정지!
                 }
