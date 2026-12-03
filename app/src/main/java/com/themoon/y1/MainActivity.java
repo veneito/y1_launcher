@@ -6417,7 +6417,7 @@ public class MainActivity extends Activity {
 
         ivHdrCover = new com.themoon.y1.views.RoundedImageView(this);
         ivHdrCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams((int) (60 * d), (int) (60 * d));
+        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams((int) (52 * d), (int) (52 * d));
         coverLp.rightMargin = (int) (10 * d);
         albumHeader.addView(ivHdrCover, coverLp);
 
@@ -6489,7 +6489,7 @@ public class MainActivity extends Activity {
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
         final String album = first.album;
-        final float d = getResources().getDisplayMetrics().density * 60f / 60f; // buildCover sizes for 60dp
+        final float d = getResources().getDisplayMetrics().density * 52f / 60f; // buildCover sizes for 60dp
         new Thread(new Runnable() { // cover: same loader as the album list, off the UI thread
             @Override
             public void run() {
@@ -6518,7 +6518,7 @@ public class MainActivity extends Activity {
         sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, sb.length(), 0);
         tvHdrTitle.setSingleLine(false);
         tvHdrTitle.setMaxLines(2);
-        tvHdrTitle.setTextSize(20f);
+        tvHdrTitle.setTextSize(22f);
         hidePathLine();
         tvHdrTitle.setText(sb);
         tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
@@ -6526,7 +6526,7 @@ public class MainActivity extends Activity {
         tvHdrSub.setText(songs.size() + (songs.size() == 1 ? " song" : " songs"));
         tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
         tvHdrSub.setTypeface(ThemeManager.getCustomFont());
-        ivHdrCover.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), musicTileBitmap(60)));
+        ivHdrCover.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), musicTileBitmap(52)));
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
     }
@@ -6545,7 +6545,7 @@ public class MainActivity extends Activity {
         }
         if (materialIconFont != null) p.setTypeface(materialIconFont);
         p.setColor(0xFF000000);
-        p.setTextSize(px * 0.55f);
+        p.setTextSize(px * 0.46f); // 24dp note, same as the Music header's tile
         p.setTextAlign(android.graphics.Paint.Align.CENTER);
         android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
         c.drawText("", px / 2f, px / 2f - (fm.ascent + fm.descent) / 2f, p);
@@ -6571,7 +6571,7 @@ public class MainActivity extends Activity {
         ivHdrCover.setImageResource(R.drawable.default_album);
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(39 * dd);
         albumHeader.setVisibility(View.VISIBLE);
-        final float d = dd * 60f / 60f;
+        final float d = dd * 52f / 60f;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -6672,7 +6672,7 @@ public class MainActivity extends Activity {
         String firstAlbum = null; // playlist songs carry no tags, so take the album from the scanned library
         for (SongItem s : songs) { firstAlbum = libraryAlbumFor(s.file); if (firstAlbum != null) break; }
         final String album = firstAlbum;
-        final float d = getResources().getDisplayMetrics().density * 60f / 60f;
+        final float d = getResources().getDisplayMetrics().density * 52f / 60f;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -7904,7 +7904,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding((int) (8 * d), (int) (0 * d), (int) (8 * d), (int) (4 * d));
+        box.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (8 * d)); // same box as the cover header, so Music -> All Songs doesn't shift
         TextView tile = new TextView(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFFFFFFFF);
@@ -7918,7 +7918,7 @@ public class MainActivity extends Activity {
             try { materialIconFont = Typeface.createFromAsset(getAssets(), "fonts/MaterialIcons-Regular.ttf"); } catch (Exception e) { }
         }
         if (materialIconFont != null) tile.setTypeface(materialIconFont);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams((int) (44 * d), (int) (44 * d));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams((int) (52 * d), (int) (52 * d));
         tl.rightMargin = (int) (10 * d);
         box.addView(tile, tl);
         LinearLayout col = new LinearLayout(this);
