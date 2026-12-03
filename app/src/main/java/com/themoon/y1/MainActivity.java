@@ -6495,8 +6495,7 @@ public class MainActivity extends Activity {
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
         // same look as the Music / Artists page header: small "Library" label over a bold title, white music tile
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(t("Library") + "
-");
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(t("Library") + "\n");
         sb.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 0, sb.length(), 0);
         sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), 0, sb.length(), 0);
         int a = sb.length();
