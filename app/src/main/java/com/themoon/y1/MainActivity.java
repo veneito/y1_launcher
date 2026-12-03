@@ -2379,7 +2379,10 @@ public class MainActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence c, int a, int b, int n) {}
             @Override public void onTextChanged(CharSequence c, int a, int b, int n) {}
             @Override public void afterTextChanged(android.text.Editable e) {
-                if (e.length() > 0 && tvBrowserPath.getVisibility() == View.GONE) tvBrowserPath.setVisibility(View.VISIBLE);
+                if (e.length() > 0 && tvBrowserPath.getVisibility() == View.GONE) {
+                    tvBrowserPath.setVisibility(View.VISIBLE);
+                    removeLibraryHeader();
+                }
             }
         });
 
@@ -7891,6 +7894,13 @@ public class MainActivity extends Activity {
         return box;
     }
 
+    private View libraryHeaderView;
+
+    private void removeLibraryHeader() {
+        if (libraryHeaderView != null && libraryHeaderView.getParent() instanceof ViewGroup)
+            ((ViewGroup) libraryHeaderView.getParent()).removeView(libraryHeaderView);
+    }
+
     private void addLibraryRow(View row, boolean rare) {
         if (rare == libraryMore) containerBrowserItems.addView(row);
     }
@@ -7923,8 +7933,11 @@ public class MainActivity extends Activity {
                 if (!libraryMore) { // Sonora-style page header replaces the path line
                     tvBrowserPath.setText("");
                     tvBrowserPath.setVisibility(View.GONE);
-                    containerBrowserItems.addView(buildLibraryHeader(t("Music"),
-                            libCount("songs") + " · " + libCount("artists") + " · " + libCount("albums")));
+                    removeLibraryHeader();
+                    libraryHeaderView = buildLibraryHeader(t("Music"),
+                            libCount("songs") + " · " + libCount("artists") + " · " + libCount("albums"));
+                    ViewGroup hp = (ViewGroup) tvBrowserPath.getParent(); // outside the scroll list, so the rows keep the focus and the wheel
+                    hp.addView(libraryHeaderView, hp.indexOfChild(tvBrowserPath));
                 }
 
                 View btnCoverFlow = createListButtonWithIcon("\uE3B6", t("Cover Flow"), 0, 0xFF5B5F97, null);
