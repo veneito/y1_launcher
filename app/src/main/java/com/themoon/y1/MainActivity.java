@@ -6454,6 +6454,7 @@ public class MainActivity extends Activity {
 
     private void showAlbumHeader(List<SongItem> songs) {
         tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setSingleLine(true);
         final SongItem first = songs.get(0);
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
@@ -6492,21 +6493,53 @@ public class MainActivity extends Activity {
     private void showSongsHeader(String title, List<SongItem> songs) {
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
-        tvHdrTitle.setTextSize(26f);
-        tvHdrTitle.setText(title);
+        // same look as the Music / Artists page header: small "Library" label over a bold title, white music tile
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(t("Library") + "
+");
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 0, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), 0, sb.length(), 0);
+        int a = sb.length();
+        sb.append(title);
+        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, sb.length(), 0);
+        tvHdrTitle.setSingleLine(false);
+        tvHdrTitle.setMaxLines(2);
+        tvHdrTitle.setTextSize(22f);
+        tvHdrTitle.setText(sb);
         tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
-        tvHdrTitle.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
-        tvHdrSub.setText(t("Library") + " · " + songs.size() + (songs.size() == 1 ? " song" : " songs"));
+        tvHdrTitle.setTypeface(ThemeManager.getCustomFont());
+        tvHdrSub.setText(songs.size() + (songs.size() == 1 ? " song" : " songs"));
         tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
         tvHdrSub.setTypeface(ThemeManager.getCustomFont());
-        ivHdrCover.setImageResource(R.drawable.default_album);
-        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(8 * getResources().getDisplayMetrics().density);
+        ivHdrCover.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), musicTileBitmap(78)));
+        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
+    }
+
+    /** White rounded tile with a black music note, dp x dp, for headers that use an image view. */
+    private Bitmap musicTileBitmap(int dp) {
+        float d = getResources().getDisplayMetrics().density;
+        int px = (int) (dp * d);
+        Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFFFFFFFF);
+        c.drawRoundRect(new android.graphics.RectF(0, 0, px, px), px * 0.2f, px * 0.2f, p);
+        if (materialIconFont == null) {
+            try { materialIconFont = Typeface.createFromAsset(getAssets(), "fonts/MaterialIcons-Regular.ttf"); } catch (Exception e) { }
+        }
+        if (materialIconFont != null) p.setTypeface(materialIconFont);
+        p.setColor(0xFF000000);
+        p.setTextSize(px * 0.55f);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText("", px / 2f, px / 2f - (fm.ascent + fm.descent) / 2f, p);
+        return bmp;
     }
 
     // Fork: artist page header (round cover, "3 albums · 40 songs", Play All / Shuffle All over every song)
     private void showArtistHeader(final String artist, int albums) {
         tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setSingleLine(true);
         albumHeaderFiles.clear();
         for (SongItem s : customLibrary) if (hasArtist(s.artist, artist)) albumHeaderFiles.add(s.file);
         if (albumHeaderFiles.isEmpty()) return;
@@ -6606,6 +6639,7 @@ public class MainActivity extends Activity {
     // Fork: playlist page header like the artist page (first song's cover, name, song count, Play All / Shuffle All)
     private void showPlaylistHeader(final String name, List<SongItem> songs) {
         tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setSingleLine(true);
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
         tvHdrTitle.setText(name);
