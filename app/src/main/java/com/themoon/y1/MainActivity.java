@@ -7847,37 +7847,37 @@ public class MainActivity extends Activity {
     // 💡 기존 코드 수정
     /** Music library rows: core entries on the main page, the rarely used ones behind "More". */
     /** White music tile, small "Library" label, big bold title and a muted counts line. */
-    private View buildLibraryHeader(String title, String meta) {
+    private View buildLibraryHeader(String title, String meta, String glyph) {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (8 * d));
+        box.setPadding((int) (8 * d), (int) (0 * d), (int) (8 * d), (int) (4 * d));
         TextView tile = new TextView(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFFFFFFFF);
-        bg.setCornerRadius(12 * d);
+        bg.setCornerRadius(10 * d);
         tile.setBackground(bg);
         tile.setGravity(Gravity.CENTER);
-        tile.setText("");
-        tile.setTextSize(30f);
+        tile.setText(glyph);
+        tile.setTextSize(24f);
         tile.setTextColor(0xFF000000);
         if (materialIconFont == null) {
             try { materialIconFont = Typeface.createFromAsset(getAssets(), "fonts/MaterialIcons-Regular.ttf"); } catch (Exception e) { }
         }
         if (materialIconFont != null) tile.setTypeface(materialIconFont);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams((int) (56 * d), (int) (56 * d));
-        tl.rightMargin = (int) (12 * d);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams((int) (44 * d), (int) (44 * d));
+        tl.rightMargin = (int) (10 * d);
         box.addView(tile, tl);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(this);
         label.setText(t("Library"));
-        label.setTextSize(12f);
+        label.setTextSize(11f);
         label.setTextColor(ThemeManager.getTextColorSecondary());
         TextView ttl = new TextView(this);
         ttl.setText(title);
-        ttl.setTextSize(28f);
+        ttl.setTextSize(22f);
         ttl.setSingleLine(true);
         ttl.setTextColor(ThemeManager.getTextColorPrimary());
         ttl.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
@@ -7895,6 +7895,16 @@ public class MainActivity extends Activity {
     }
 
     private View libraryHeaderView;
+
+    /** Replaces the "Library: ..." path line with the Sonora-style page header, above the list so the rows keep focus and the wheel. */
+    private void showPageHeader(String title, String meta, String glyph) {
+        removeLibraryHeader();
+        tvBrowserPath.setText("");
+        tvBrowserPath.setVisibility(View.GONE);
+        libraryHeaderView = buildLibraryHeader(title, meta, glyph);
+        ViewGroup hp = (ViewGroup) tvBrowserPath.getParent();
+        hp.addView(libraryHeaderView, hp.indexOfChild(tvBrowserPath));
+    }
 
     private void removeLibraryHeader() {
         if (libraryHeaderView != null && libraryHeaderView.getParent() instanceof ViewGroup)
@@ -7931,13 +7941,7 @@ public class MainActivity extends Activity {
             if (!isAudiobookLibraryMode) {
                 tvBrowserPath.setText(t("Library") + ": " + (libraryMore ? t("More") : t("Music")));
                 if (!libraryMore) { // Sonora-style page header replaces the path line
-                    tvBrowserPath.setText("");
-                    tvBrowserPath.setVisibility(View.GONE);
-                    removeLibraryHeader();
-                    libraryHeaderView = buildLibraryHeader(t("Music"),
-                            libCount("songs") + " · " + libCount("artists") + " · " + libCount("albums"));
-                    ViewGroup hp = (ViewGroup) tvBrowserPath.getParent(); // outside the scroll list, so the rows keep the focus and the wheel
-                    hp.addView(libraryHeaderView, hp.indexOfChild(tvBrowserPath));
+                    showPageHeader(t("Music"), libCount("songs") + " · " + libCount("artists") + " · " + libCount("albums"), "");
                 }
 
                 View btnCoverFlow = createListButtonWithIcon("\uE3B6", t("Cover Flow"), 0, 0xFF5B5F97, null);
@@ -9174,7 +9178,10 @@ public class MainActivity extends Activity {
         } else if (isAudiobookLibraryMode) {
             tvBrowserPath.setText(t("Library") + ": " + (type.equals("ARTIST") ? (isArtistAlbumMode ? t("Authors & Books") : t("Authors")) : t("Books")));
         } else {
-            tvBrowserPath.setText(t("Library") + ": " + (type.equals("ARTIST") ? (isArtistAlbumMode ? t("Artists") : t("Artists")) : (type.equals("YEAR") ? t("Years") : (type.equals("GENRE") ? t("Genres") : t("Albums")))));
+            boolean art = type.equals("ARTIST"), yr = type.equals("YEAR"), gn = type.equals("GENRE");
+            showPageHeader(art ? t("Artists") : yr ? t("Years") : gn ? t("Genres") : t("Albums"),
+                    libCount(art ? "artists" : yr ? "years" : gn ? "genres" : "albums"),
+                    art ? "" : yr ? "" : gn ? "" : "");
         }
 
         List<SongItem> activeLibrary = isAudiobookLibraryMode ? audiobookLibrary : customLibrary;
@@ -15198,12 +15205,14 @@ public class MainActivity extends Activity {
         if (listVirtualSongs != null)
             listVirtualSongs.setVisibility(View.GONE);
         containerBrowserItems.removeAllViews();
-        tvBrowserPath.setText(t("Library") + ": " + t("Playlists"));
-
-        // 전용 재생목록 보관함 개설
         File playlistDir = StoragePaths.getPlaylistsDir();
         if (!playlistDir.exists())
             playlistDir.mkdirs();
+        String[] plNames = playlistDir.list(new java.io.FilenameFilter() {
+            @Override public boolean accept(File dir, String n) { return n.toLowerCase(java.util.Locale.US).endsWith(".m3u"); }
+        });
+        int plCount = plNames == null ? 0 : plNames.length;
+        showPageHeader(t("Playlists"), plCount + (plCount == 1 ? " playlist" : " playlists"), "");
 
         File[] files = playlistDir.listFiles();
         List<File> m3uFiles = new ArrayList<>();
