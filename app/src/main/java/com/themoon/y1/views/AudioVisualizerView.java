@@ -94,7 +94,7 @@ public class AudioVisualizerView extends View {
                 targetHeight = Math.min(height * 0.85f, (magnitude * height) / 100f);
             }
             // 🚀 2. 부드러운 보간: 목표 지점까지 한 번에 점프하지 않고 15%씩 스무스하게 따라갑니다.
-            currentHeights[i] += (targetHeight - currentHeights[i]) * 0.15f;
+            currentHeights[i] += (targetHeight - currentHeights[i]) * (style == STYLE_WAVE ? 0.35f : 0.15f); // wave reacts faster
 
             if (currentHeights[i] >= peaks[i]) {
                 peaks[i] = currentHeights[i];
@@ -131,13 +131,13 @@ public class AudioVisualizerView extends View {
 
     // XMB-style: a glowing line through the bar heights, mirrored around the middle like the PSP ribbon
     private void drawWave(android.graphics.Canvas canvas, int width, int height, float barWidth) {
-        float mid = height * 0.6f;
+        float mid = height * 0.5f;
         wavePath.reset();
         wavePath.moveTo(0, mid);
         float px = 0, py = mid;
         for (int i = 0; i < barCount; i++) {
             float x = i * barWidth + barWidth / 2f;
-            float y = mid - currentHeights[i] * 0.55f * (i % 2 == 0 ? 1 : -1);
+            float y = mid - currentHeights[i] * 0.6f * (i % 2 == 0 ? 1 : -1);
             wavePath.quadTo(px, py, (px + x) / 2f, (py + y) / 2f); // midpoint smoothing
             px = x;
             py = y;
@@ -145,8 +145,8 @@ public class AudioVisualizerView extends View {
         wavePath.quadTo(px, py, width, mid);
 
         int a = glowPaint.getAlpha();
-        glowPaint.setStrokeWidth(Math.max(2f, barWidth * 0.18f));
-        glowPaint.setAlpha(230);                  // bright core line
+        glowPaint.setStrokeWidth(Math.max(4f, barWidth * 0.5f)); // thick ribbon
+        glowPaint.setAlpha(235);
         canvas.drawPath(wavePath, glowPaint);
         glowPaint.setAlpha(a);
     }

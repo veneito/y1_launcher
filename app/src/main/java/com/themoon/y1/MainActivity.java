@@ -4432,12 +4432,15 @@ public class MainActivity extends Activity {
         // =========================================================
         if (visSideBySide()) {
             ThemeManager.MenuElement art = themeCoverSpot();
-            int top = art.y + art.height + 8;
+            final int coverSize = 184, coverTop = 46;
+            int top = coverTop + coverSize + 4;
             int width = (int) (getResources().getDisplayMetrics().widthPixels - 2 * art.x * d);
             View cover = findViewById(R.id.container_album_art); // centered, like Sonora's fullscreen player
             if (cover != null && cover.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) cover.getLayoutParams();
-                clp.leftMargin = (int) ((getResources().getDisplayMetrics().widthPixels - art.width * d) / 2);
+                clp.width = clp.height = (int) (coverSize * d);
+                clp.topMargin = (int) (coverTop * d);
+                clp.leftMargin = (int) ((getResources().getDisplayMetrics().widthPixels - coverSize * d) / 2);
                 cover.setLayoutParams(clp);
             }
             View[] lines = {tvTitle, tvArtist, tvAlbum};
@@ -4701,9 +4704,9 @@ public class MainActivity extends Activity {
             ThemeManager.MenuElement art = themeCoverSpot();
             if (art != null) { // fork: cover stays on the left, the visualizer fills the space to its right
                 // Sonora-style: full-width wave along the bottom edge, behind the text and progress bar
-                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (64 * d));
-                visLp.gravity = Gravity.BOTTOM;
-                visLp.bottomMargin = (int) (44 * d); // clear of the progress row
+                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (150 * d));
+                visLp.gravity = Gravity.TOP;
+                visLp.topMargin = (int) ((46 + 92 - 75) * d); // centered on the cover; the cover draws over it, the wave shows either side
                 visualizerView.setLayoutParams(visLp);
             } else {
                 visualizerView.setLayoutParams(lyricLp);
