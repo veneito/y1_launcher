@@ -32,6 +32,7 @@ public class AudioVisualizerView extends View {
         glowPaint.setStyle(android.graphics.Paint.Style.STROKE);
         glowPaint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
         glowPaint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        setLayerType(LAYER_TYPE_HARDWARE, null); // own layer: a redraw here no longer repaints the cover and background
         currentHeights = new float[barCount];
         peaks = new float[barCount];
         peakHold = new int[barCount];
@@ -107,7 +108,8 @@ public class AudioVisualizerView extends View {
             } else {
                 peaks[i] = Math.max(currentHeights[i], peaks[i] - PEAK_FALL);
             }
-            moving += currentHeights[i] + peaks[i];
+            if (!receiving && currentHeights[i] < 1f) currentHeights[i] = 0f; // snap to rest so the loop can stop
+            moving += currentHeights[i] + (style == STYLE_WAVE ? 0f : peaks[i]);
         }
 
         if (style == STYLE_WAVE) {
