@@ -2114,7 +2114,7 @@ public class MainActivity extends Activity {
         listVirtualSongs = new ListView(this) {
             @Override
             public void setAdapter(android.widget.ListAdapter adapter) {
-                if (albumHeader != null) albumHeader.setVisibility(View.GONE); // only album pages have one
+                if (albumHeader != null) { albumHeader.setVisibility(View.GONE); albumHeader.setTag(null); } // only album pages have one
                 super.setAdapter(adapter);
             }
 
@@ -2131,6 +2131,21 @@ public class MainActivity extends Activity {
         listVirtualSongs.setDividerHeight((int) (4 * getResources().getDisplayMetrics().density));
         listVirtualSongs.setSelector(new ColorDrawable(0));
         listVirtualSongs.setItemsCanFocus(true);
+        // the header (cover, title, Play/Shuffle) folds away once the list scrolls, so the rows get the whole screen; it returns at the top
+        listVirtualSongs.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int state) {}
+            @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
+                if (albumHeader == null || v.getChildCount() == 0) return;
+                boolean atTop = first == 0 && v.getChildAt(0).getTop() >= 0;
+                if (!atTop && first > 0 && albumHeader.getVisibility() == View.VISIBLE) {
+                    albumHeader.setVisibility(View.GONE);
+                    albumHeader.setTag("folded");
+                } else if (atTop && "folded".equals(albumHeader.getTag())) {
+                    albumHeader.setVisibility(View.VISIBLE);
+                    albumHeader.setTag(null);
+                }
+            }
+        });
         listVirtualSongs.setSoundEffectsEnabled(false);
 
         buildAlbumHeader();
