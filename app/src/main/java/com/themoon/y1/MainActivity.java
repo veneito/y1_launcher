@@ -6441,6 +6441,7 @@ public class MainActivity extends Activity {
     }
 
     private void showAlbumHeader(List<SongItem> songs) {
+        tvHdrTitle.setTextSize(19f);
         final SongItem first = songs.get(0);
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
@@ -6475,8 +6476,25 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // Fork: header for plain song lists (All Songs, Recently Added, a genre...): big title, song count, Play All / Shuffle All
+    private void showSongsHeader(String title, List<SongItem> songs) {
+        albumHeaderFiles.clear();
+        for (SongItem s : songs) albumHeaderFiles.add(s.file);
+        tvHdrTitle.setTextSize(26f);
+        tvHdrTitle.setText(title);
+        tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
+        tvHdrTitle.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
+        tvHdrSub.setText(t("Library") + " · " + songs.size() + (songs.size() == 1 ? " song" : " songs"));
+        tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
+        tvHdrSub.setTypeface(ThemeManager.getCustomFont());
+        ivHdrCover.setImageResource(R.drawable.default_album);
+        ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(8 * getResources().getDisplayMetrics().density);
+        albumHeader.setVisibility(View.VISIBLE);
+    }
+
     // Fork: artist page header (round cover, "3 albums · 40 songs", Play All / Shuffle All over every song)
     private void showArtistHeader(final String artist, int albums) {
+        tvHdrTitle.setTextSize(19f);
         albumHeaderFiles.clear();
         for (SongItem s : customLibrary) if (hasArtist(s.artist, artist)) albumHeaderFiles.add(s.file);
         if (albumHeaderFiles.isEmpty()) return;
@@ -6575,6 +6593,7 @@ public class MainActivity extends Activity {
 
     // Fork: playlist page header like the artist page (first song's cover, name, song count, Play All / Shuffle All)
     private void showPlaylistHeader(final String name, List<SongItem> songs) {
+        tvHdrTitle.setTextSize(19f);
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
         tvHdrTitle.setText(name);
@@ -9996,9 +10015,8 @@ public class MainActivity extends Activity {
         SongListAdapter adapter = new SongListAdapter(displaySongs);
         listVirtualSongs.setAdapter(adapter);
         if (virtualQueryType.contains("ALBUM") && !targetSongs.isEmpty()) showAlbumHeader(targetSongs);
-        else styleListHeader(t("Library"), virtualQueryType.equals("RECENT") ? t("Recently Added")
-                : virtualQueryType.equals("ALL") ? (isAudiobookLibraryMode ? t("All Audiobooks") : t("All Songs")) : virtualQueryValue,
-                targetSongs.size() + " " + t(targetSongs.size() == 1 ? "song" : "songs"));
+        else if (!targetSongs.isEmpty()) showSongsHeader(virtualQueryType.equals("RECENT") ? t("Recently Added")
+                : virtualQueryType.equals("ALL") ? (isAudiobookLibraryMode ? t("All Audiobooks") : t("All Songs")) : virtualQueryValue, targetSongs);
 
         // 🚀 [스마트 포커스] 현재 재생 중인 곡이 리스트에 있다면 그 인덱스를 찾아냅니다!
         int targetIndex = -1;
@@ -11601,28 +11619,6 @@ public class MainActivity extends Activity {
             });
         }
     }
-    /** Sonora-style header: small muted label, big bold title, muted meta line. */
-    private void styleListHeader(String label, String title, String meta) {
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-        int a = sb.length();
-        sb.append(label).append("
-");
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.72f), a, sb.length(), 0);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), a, sb.length(), 0);
-        a = sb.length();
-        sb.append(title).append("
-");
-        sb.setSpan(new android.text.style.RelativeSizeSpan(1.6f), a, sb.length(), 0);
-        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, sb.length(), 0);
-        a = sb.length();
-        sb.append(meta);
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.78f), a, sb.length(), 0);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), a, sb.length(), 0);
-        tvBrowserPath.setSingleLine(false);
-        tvBrowserPath.setMaxLines(3);
-        tvBrowserPath.setText(sb);
-    }
-
     public void toggleVisualizer() {
         isVisualizerShowing = !isVisualizerShowing;
 
