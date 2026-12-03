@@ -4706,7 +4706,7 @@ public class MainActivity extends Activity {
                 // Sonora-style: full-width wave along the bottom edge, behind the text and progress bar
                 FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (150 * d));
                 visLp.gravity = Gravity.TOP;
-                visLp.topMargin = (int) ((46 + 92 - 75) * d); // centered on the cover; the cover draws over it, the wave shows either side
+                visLp.topMargin = (int) ((46 + 92 - 75 + 22) * d); // centered on the cover; the cover draws over it, the wave shows either side
                 visualizerView.setLayoutParams(visLp);
             } else {
                 visualizerView.setLayoutParams(lyricLp);

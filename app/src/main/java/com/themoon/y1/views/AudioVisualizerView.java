@@ -18,7 +18,7 @@ public class AudioVisualizerView extends View {
     private long lastDataMs;
     private boolean animating;
 
-    private static final int FRAME_MS = 33;      // fork: 30 fps (was 16 ms / 60 fps) to spare the Y1's CPU
+    private static final int FRAME_MS = 50;      // fork: 20 fps (was 16 ms / 60 fps) to spare the Y1's CPU
     private static final long IDLE_AFTER_MS = 600; // no FFT data this long (paused) -> stop redrawing once bars settle
     private static final int PEAK_HOLD_FRAMES = 12;
     private static final float PEAK_FALL = 1.5f;   // px per frame once the hold ends
@@ -135,8 +135,8 @@ public class AudioVisualizerView extends View {
         wavePath.reset();
         wavePath.moveTo(0, mid);
         float px = 0, py = mid;
-        for (int i = 0; i < barCount; i++) {
-            float x = i * barWidth + barWidth / 2f;
+        for (int i = 0; i < barCount; i += 2) { // every other bar: half the path segments, the thick line hides it
+            float x = i * barWidth + barWidth;
             float y = mid - currentHeights[i] * 0.6f * (i % 2 == 0 ? 1 : -1);
             wavePath.quadTo(px, py, (px + x) / 2f, (py + y) / 2f); // midpoint smoothing
             px = x;
