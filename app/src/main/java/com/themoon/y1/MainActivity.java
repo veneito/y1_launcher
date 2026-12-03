@@ -4434,7 +4434,14 @@ public class MainActivity extends Activity {
             ThemeManager.MenuElement art = themeCoverSpot();
             int top = art.y + art.height + 8;
             int width = (int) (getResources().getDisplayMetrics().widthPixels - 2 * art.x * d);
+            View cover = findViewById(R.id.container_album_art); // centered, like Sonora's fullscreen player
+            if (cover != null && cover.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) cover.getLayoutParams();
+                clp.leftMargin = (int) ((getResources().getDisplayMetrics().widthPixels - art.width * d) / 2);
+                cover.setLayoutParams(clp);
+            }
             View[] lines = {tvTitle, tvArtist, tvAlbum};
+            for (View v : lines) if (v instanceof TextView) ((TextView) v).setGravity(Gravity.CENTER_HORIZONTAL);
             int[] heights = {30, 24, 22};
             for (int i = 0; i < lines.length; i++) {
                 if (lines[i] == null || !(lines[i].getLayoutParams() instanceof FrameLayout.LayoutParams)) continue;
