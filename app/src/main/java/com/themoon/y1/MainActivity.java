@@ -2375,6 +2375,13 @@ public class MainActivity extends Activity {
         // [🟢 아래 코드로 교체!]
         tvBrowserPath = findViewById(R.id.tv_browser_path);
         tvBrowserPath.setTextColor(ThemeManager.getTextColorPrimary());
+        tvBrowserPath.addTextChangedListener(new android.text.TextWatcher() { // the Music page hides the path line; any other screen's title brings it back
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int n) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int n) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                if (e.length() > 0 && tvBrowserPath.getVisibility() == View.GONE) tvBrowserPath.setVisibility(View.VISIBLE);
+            }
+        });
 
         // 🚀 [경로 배경색 테마 동기화 완료]
         // 아티스트님 기획대로 테마의 오버레이 배경색(bgOverlay) 코드를 그대로 수혈받아 적용합니다!
@@ -7836,6 +7843,54 @@ public class MainActivity extends Activity {
     // 💡 2. 라이브러리 메인 라우터 (자체 스캔 버튼 적용)
     // 💡 기존 코드 수정
     /** Music library rows: core entries on the main page, the rarely used ones behind "More". */
+    /** White music tile, small "Library" label, big bold title and a muted counts line. */
+    private View buildLibraryHeader(String title, String meta) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (8 * d));
+        TextView tile = new TextView(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFFFFFFFF);
+        bg.setCornerRadius(12 * d);
+        tile.setBackground(bg);
+        tile.setGravity(Gravity.CENTER);
+        tile.setText("");
+        tile.setTextSize(30f);
+        tile.setTextColor(0xFF000000);
+        if (materialIconFont == null) {
+            try { materialIconFont = Typeface.createFromAsset(getAssets(), "fonts/MaterialIcons-Regular.ttf"); } catch (Exception e) { }
+        }
+        if (materialIconFont != null) tile.setTypeface(materialIconFont);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams((int) (56 * d), (int) (56 * d));
+        tl.rightMargin = (int) (12 * d);
+        box.addView(tile, tl);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(this);
+        label.setText(t("Library"));
+        label.setTextSize(12f);
+        label.setTextColor(ThemeManager.getTextColorSecondary());
+        TextView ttl = new TextView(this);
+        ttl.setText(title);
+        ttl.setTextSize(28f);
+        ttl.setSingleLine(true);
+        ttl.setTextColor(ThemeManager.getTextColorPrimary());
+        ttl.setTypeface(ThemeManager.getCustomFont(), Typeface.BOLD);
+        TextView sub = new TextView(this);
+        sub.setText(meta);
+        sub.setTextSize(12f);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setTextColor(ThemeManager.getTextColorSecondary());
+        col.addView(label);
+        col.addView(ttl);
+        col.addView(sub);
+        box.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return box;
+    }
+
     private void addLibraryRow(View row, boolean rare) {
         if (rare == libraryMore) containerBrowserItems.addView(row);
     }
@@ -7865,6 +7920,12 @@ public class MainActivity extends Activity {
             // 🎵 [뮤직 라이브러리 모드]
             if (!isAudiobookLibraryMode) {
                 tvBrowserPath.setText(t("Library") + ": " + (libraryMore ? t("More") : t("Music")));
+                if (!libraryMore) { // Sonora-style page header replaces the path line
+                    tvBrowserPath.setText("");
+                    tvBrowserPath.setVisibility(View.GONE);
+                    containerBrowserItems.addView(buildLibraryHeader(t("Music"),
+                            libCount("songs") + " · " + libCount("artists") + " · " + libCount("albums")));
+                }
 
                 View btnCoverFlow = createListButtonWithIcon("\uE3B6", t("Cover Flow"), 0, 0xFF5B5F97, null);
 
