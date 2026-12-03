@@ -4701,8 +4701,9 @@ public class MainActivity extends Activity {
             ThemeManager.MenuElement art = themeCoverSpot();
             if (art != null) { // fork: cover stays on the left, the visualizer fills the space to its right
                 // Sonora-style: full-width wave along the bottom edge, behind the text and progress bar
-                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (90 * d));
+                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (64 * d));
                 visLp.gravity = Gravity.BOTTOM;
+                visLp.bottomMargin = (int) (44 * d); // clear of the progress row
                 visualizerView.setLayoutParams(visLp);
             } else {
                 visualizerView.setLayoutParams(lyricLp);
@@ -14008,6 +14009,11 @@ public class MainActivity extends Activity {
     }
 
     /** {vivid, second} cover colors, both darkened so white text stays readable. Also sets currentAlbumColor (visualizer tint). */
+    public void setAmbientGlow(Bitmap cover) {
+        int[] amb = ambientColors(cover);
+        ivPlayerBgBlur.setImageDrawable(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{amb[0], 0xFF0A0A0A, amb[1]}));
+    }
+
     private int[] ambientColors(Bitmap b) {
         float[] best = {0, 0, 0}, hsv = new float[3];
         float bestScore = -1;
@@ -14064,9 +14070,7 @@ public class MainActivity extends Activity {
                 ivPlayerBgBlur.setImageBitmap(sourceBg);
             } else if ("blur".equals(currentPlayerBgMode)) {
                 // Sonora-style ambient glow: two cover colors as a gradient, far cheaper than a blur on this CPU
-                int[] amb = ambientColors(bmpCenter);
-                GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{amb[0], 0xFF0A0A0A, amb[1]});
-                ivPlayerBgBlur.setImageDrawable(glow);
+                setAmbientGlow(bmpCenter);
                 sourceBg.recycle();
             } else {
                 ivPlayerBgBlur.setImageBitmap(null);

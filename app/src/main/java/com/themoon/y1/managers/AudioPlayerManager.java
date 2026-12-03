@@ -931,9 +931,8 @@ public class AudioPlayerManager {
                     if ("clear".equals(main.currentPlayerBgMode)) {
                         main.ivPlayerBgBlur.setImageBitmap(sourceBg);
                     } else if ("blur".equals(main.currentPlayerBgMode)) {
-                        android.graphics.Bitmap blurredBg = main.applyGaussianBlur(sourceBg);
-                        main.ivPlayerBgBlur.setImageBitmap(blurredBg);
-                        if (sourceBg != blurredBg) sourceBg.recycle();
+                        main.setAmbientGlow(bmpCenter);
+                        sourceBg.recycle();
                     } else {
                         main.ivPlayerBgBlur.setImageBitmap(null);
                         sourceBg.recycle();
@@ -942,9 +941,9 @@ public class AudioPlayerManager {
 
 
                     try {
-                        int centerX = bmpCenter.getWidth() / 2;
-                        int centerY = (int) (bmpCenter.getHeight() * 0.8);
-                        main.currentAlbumColor = bmpCenter.getPixel(centerX, centerY) | 0xFF000000;
+                        if (!"blur".equals(main.currentPlayerBgMode)) { // blur mode already set the tint
+                            main.currentAlbumColor = bmpCenter.getPixel(bmpCenter.getWidth() / 2, (int) (bmpCenter.getHeight() * 0.8)) | 0xFF000000;
+                        }
                     } catch (Exception e) {
                         main.currentAlbumColor = ThemeManager.getListButtonFocusedBg() | 0xFF000000;
                     }
