@@ -9996,6 +9996,9 @@ public class MainActivity extends Activity {
         SongListAdapter adapter = new SongListAdapter(displaySongs);
         listVirtualSongs.setAdapter(adapter);
         if (virtualQueryType.contains("ALBUM") && !targetSongs.isEmpty()) showAlbumHeader(targetSongs);
+        else styleListHeader(t("Library"), virtualQueryType.equals("RECENT") ? t("Recently Added")
+                : virtualQueryType.equals("ALL") ? (isAudiobookLibraryMode ? t("All Audiobooks") : t("All Songs")) : virtualQueryValue,
+                targetSongs.size() + " " + t(targetSongs.size() == 1 ? "song" : "songs"));
 
         // 🚀 [스마트 포커스] 현재 재생 중인 곡이 리스트에 있다면 그 인덱스를 찾아냅니다!
         int targetIndex = -1;
@@ -11598,6 +11601,28 @@ public class MainActivity extends Activity {
             });
         }
     }
+    /** Sonora-style header: small muted label, big bold title, muted meta line. */
+    private void styleListHeader(String label, String title, String meta) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        int a = sb.length();
+        sb.append(label).append("
+");
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.72f), a, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), a, sb.length(), 0);
+        a = sb.length();
+        sb.append(title).append("
+");
+        sb.setSpan(new android.text.style.RelativeSizeSpan(1.6f), a, sb.length(), 0);
+        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, sb.length(), 0);
+        a = sb.length();
+        sb.append(meta);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.78f), a, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(ThemeManager.getTextColorSecondary()), a, sb.length(), 0);
+        tvBrowserPath.setSingleLine(false);
+        tvBrowserPath.setMaxLines(3);
+        tvBrowserPath.setText(sb);
+    }
+
     public void toggleVisualizer() {
         isVisualizerShowing = !isVisualizerShowing;
 
