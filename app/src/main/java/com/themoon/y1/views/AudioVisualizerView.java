@@ -54,6 +54,9 @@ public class AudioVisualizerView extends View {
     private int lastColorIn, lastColorOut;
 
     public void updateVisualizer(byte[] fft, int color) {
+        boolean silent = true; // the engine keeps sending all-zero frames while paused: don't treat that as audio, or the draw loop never stops
+        for (int i = 2; i < Math.min(fft.length, 82) && silent; i++) if (fft[i] > 1 || fft[i] < -1) silent = false;
+        if (silent) return;
         this.fftData = fft;
         if (color != lastColorIn) { // FFT arrives ~10x/s; only recompute when the album colour changes
             lastColorIn = color;
