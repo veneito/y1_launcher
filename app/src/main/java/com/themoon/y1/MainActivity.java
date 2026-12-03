@@ -6402,14 +6402,14 @@ public class MainActivity extends Activity {
 
         ivHdrCover = new com.themoon.y1.views.RoundedImageView(this);
         ivHdrCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams((int) (78 * d), (int) (78 * d));
-        coverLp.rightMargin = (int) (12 * d);
+        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams((int) (60 * d), (int) (60 * d));
+        coverLp.rightMargin = (int) (10 * d);
         albumHeader.addView(ivHdrCover, coverLp);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         tvHdrTitle = new TextView(this);
-        tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setTextSize(17f);
         tvHdrTitle.setSingleLine(true);
         tvHdrTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tvHdrSub = new TextView(this);
@@ -6453,7 +6453,8 @@ public class MainActivity extends Activity {
     }
 
     private void showAlbumHeader(List<SongItem> songs) {
-        tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setTextSize(17f);
+        hidePathLine();
         tvHdrTitle.setSingleLine(true);
         final SongItem first = songs.get(0);
         albumHeaderFiles.clear();
@@ -6473,7 +6474,7 @@ public class MainActivity extends Activity {
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
         final String album = first.album;
-        final float d = getResources().getDisplayMetrics().density * 78f / 60f; // buildCover sizes for 60dp
+        final float d = getResources().getDisplayMetrics().density * 60f / 60f; // buildCover sizes for 60dp
         new Thread(new Runnable() { // cover: same loader as the album list, off the UI thread
             @Override
             public void run() {
@@ -6503,14 +6504,15 @@ public class MainActivity extends Activity {
         sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, sb.length(), 0);
         tvHdrTitle.setSingleLine(false);
         tvHdrTitle.setMaxLines(2);
-        tvHdrTitle.setTextSize(22f);
+        tvHdrTitle.setTextSize(20f);
+        hidePathLine();
         tvHdrTitle.setText(sb);
         tvHdrTitle.setTextColor(ThemeManager.getTextColorPrimary());
         tvHdrTitle.setTypeface(ThemeManager.getCustomFont());
         tvHdrSub.setText(songs.size() + (songs.size() == 1 ? " song" : " songs"));
         tvHdrSub.setTextColor(ThemeManager.getTextColorSecondary());
         tvHdrSub.setTypeface(ThemeManager.getCustomFont());
-        ivHdrCover.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), musicTileBitmap(78)));
+        ivHdrCover.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), musicTileBitmap(60)));
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(0);
         albumHeader.setVisibility(View.VISIBLE);
     }
@@ -6538,7 +6540,8 @@ public class MainActivity extends Activity {
 
     // Fork: artist page header (round cover, "3 albums · 40 songs", Play All / Shuffle All over every song)
     private void showArtistHeader(final String artist, int albums) {
-        tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setTextSize(17f);
+        hidePathLine();
         tvHdrTitle.setSingleLine(true);
         albumHeaderFiles.clear();
         for (SongItem s : customLibrary) if (hasArtist(s.artist, artist)) albumHeaderFiles.add(s.file);
@@ -6554,7 +6557,7 @@ public class MainActivity extends Activity {
         ivHdrCover.setImageResource(R.drawable.default_album);
         ((com.themoon.y1.views.RoundedImageView) ivHdrCover).setCornerRadius(39 * dd);
         albumHeader.setVisibility(View.VISIBLE);
-        final float d = dd * 78f / 60f;
+        final float d = dd * 60f / 60f;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -6638,7 +6641,8 @@ public class MainActivity extends Activity {
 
     // Fork: playlist page header like the artist page (first song's cover, name, song count, Play All / Shuffle All)
     private void showPlaylistHeader(final String name, List<SongItem> songs) {
-        tvHdrTitle.setTextSize(19f);
+        tvHdrTitle.setTextSize(17f);
+        hidePathLine();
         tvHdrTitle.setSingleLine(true);
         albumHeaderFiles.clear();
         for (SongItem s : songs) albumHeaderFiles.add(s.file);
@@ -6654,7 +6658,7 @@ public class MainActivity extends Activity {
         String firstAlbum = null; // playlist songs carry no tags, so take the album from the scanned library
         for (SongItem s : songs) { firstAlbum = libraryAlbumFor(s.file); if (firstAlbum != null) break; }
         final String album = firstAlbum;
-        final float d = getResources().getDisplayMetrics().density * 78f / 60f;
+        final float d = getResources().getDisplayMetrics().density * 60f / 60f;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -7929,6 +7933,13 @@ public class MainActivity extends Activity {
     }
 
     private View libraryHeaderView;
+
+    /** The cover/Play/Shuffle header already names the page, so the "Library: ..." line above it goes (any other screen's title brings it back). */
+    private void hidePathLine() {
+        removeLibraryHeader();
+        tvBrowserPath.setText("");
+        tvBrowserPath.setVisibility(View.GONE);
+    }
 
     /** Replaces the "Library: ..." path line with the Sonora-style page header, above the list so the rows keep focus and the wheel. */
     private void showPageHeader(String title, String meta, String glyph) {
