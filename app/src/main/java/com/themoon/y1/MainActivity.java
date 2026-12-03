@@ -4693,12 +4693,9 @@ public class MainActivity extends Activity {
             }
             ThemeManager.MenuElement art = themeCoverSpot();
             if (art != null) { // fork: cover stays on the left, the visualizer fills the space to its right
-                int x = art.x + art.width + 16;
-                int w = (int) (getResources().getDisplayMetrics().widthPixels - (x + art.x) * d);
-                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(w, (int) (art.height * d));
-                visLp.gravity = Gravity.TOP | Gravity.LEFT;
-                visLp.leftMargin = (int) (x * d);
-                visLp.topMargin = (int) (art.y * d);
+                // Sonora-style: full-width wave along the bottom edge, behind the text and progress bar
+                FrameLayout.LayoutParams visLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (90 * d));
+                visLp.gravity = Gravity.BOTTOM;
                 visualizerView.setLayoutParams(visLp);
             } else {
                 visualizerView.setLayoutParams(lyricLp);
@@ -14003,6 +14000,32 @@ public class MainActivity extends Activity {
         refreshWidgets();
     }
 
+    /** {vivid, second} cover colors, both darkened so white text stays readable. Also sets currentAlbumColor (visualizer tint). */
+    private int[] ambientColors(Bitmap b) {
+        float[] best = {0, 0, 0}, hsv = new float[3];
+        float bestScore = -1;
+        long r = 0, g = 0, bl = 0;
+        int n = 0;
+        for (int yi = 1; yi < 8; yi += 2) {
+            for (int xi = 1; xi < 8; xi += 2) {
+                int c = b.getPixel(b.getWidth() * xi / 8, b.getHeight() * yi / 8);
+                r += (c >> 16) & 255; g += (c >> 8) & 255; bl += c & 255; n++;
+                android.graphics.Color.colorToHSV(c, hsv);
+                float score = hsv[1] * hsv[2];
+                if (score > bestScore) { bestScore = score; best = hsv.clone(); }
+            }
+        }
+        float[] vivid = best.clone();
+        vivid[2] = Math.max(vivid[2], 0.85f);
+        currentAlbumColor = android.graphics.Color.HSVToColor(vivid);
+        float[] a = best.clone();
+        a[2] = Math.min(a[2], 0.45f);
+        float[] avg = new float[3];
+        android.graphics.Color.RGBToHSV((int) (r / n), (int) (g / n), (int) (bl / n), avg);
+        avg[2] = Math.min(avg[2], 0.30f);
+        return new int[]{android.graphics.Color.HSVToColor(a), android.graphics.Color.HSVToColor(avg)};
+    }
+
     // 💡 [추가] 1. 인터넷에서 받아온 커버 이미지를 캐시 폴더에서 불러와 화면에 띄우는 함수
     public void applyCachedCoverArt(String imagePath) {
         try {
@@ -14033,9 +14056,11 @@ public class MainActivity extends Activity {
             if ("clear".equals(currentPlayerBgMode)) {
                 ivPlayerBgBlur.setImageBitmap(sourceBg);
             } else if ("blur".equals(currentPlayerBgMode)) {
-                android.graphics.Bitmap blurredBg =applyGaussianBlur(sourceBg);
-                ivPlayerBgBlur.setImageBitmap(blurredBg);
-                if (sourceBg != blurredBg) sourceBg.recycle();
+                // Sonora-style ambient glow: two cover colors as a gradient, far cheaper than a blur on this CPU
+                int[] amb = ambientColors(bmpCenter);
+                GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{amb[0], 0xFF0A0A0A, amb[1]});
+                ivPlayerBgBlur.setImageDrawable(glow);
+                sourceBg.recycle();
             } else {
                 ivPlayerBgBlur.setImageBitmap(null);
                 sourceBg.recycle();

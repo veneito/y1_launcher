@@ -145,9 +145,6 @@ public class AudioVisualizerView extends View {
         wavePath.quadTo(px, py, width, mid);
 
         int a = glowPaint.getAlpha();
-        glowPaint.setStrokeWidth(barWidth * 1.2f);
-        glowPaint.setAlpha(60);                   // soft glow
-        canvas.drawPath(wavePath, glowPaint);
         glowPaint.setStrokeWidth(Math.max(2f, barWidth * 0.18f));
         glowPaint.setAlpha(230);                  // bright core line
         canvas.drawPath(wavePath, glowPaint);
