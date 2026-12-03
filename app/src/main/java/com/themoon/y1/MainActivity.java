@@ -2137,12 +2137,13 @@ public class MainActivity extends Activity {
             @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
                 if (albumHeader == null || v.getChildCount() == 0) return;
                 boolean atTop = first == 0 && v.getChildAt(0).getTop() >= 0;
+                // posted: changing the header inside the list's own layout pass left its space reserved but empty
                 if (!atTop && first > 0 && albumHeader.getVisibility() == View.VISIBLE) {
-                    albumHeader.setVisibility(View.GONE);
                     albumHeader.setTag("folded");
+                    albumHeader.post(new Runnable() { @Override public void run() { albumHeader.setVisibility(View.GONE); } });
                 } else if (atTop && "folded".equals(albumHeader.getTag())) {
-                    albumHeader.setVisibility(View.VISIBLE);
                     albumHeader.setTag(null);
+                    albumHeader.post(new Runnable() { @Override public void run() { albumHeader.setVisibility(View.VISIBLE); } });
                 }
             }
         });
