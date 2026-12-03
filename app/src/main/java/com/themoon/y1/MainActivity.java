@@ -543,6 +543,7 @@ public class MainActivity extends Activity {
     // 💡 [추가] 손상되어 앱을 터뜨린 '독약 파일'들을 기억하는 블랙리스트
     private Set<String> blacklist = new HashSet<>();
     public int currentBrowserMode = BROWSER_ROOT;
+    private boolean libraryMore = false; // fork: Music library shows the rarely used entries on a "More" page
     public String virtualQueryType = "";
     public String virtualQueryValue = "";
     private File virtualFolderFilter; // fork: virtualQueryType "FOLDER" = songs directly in this folder
@@ -5177,6 +5178,7 @@ public class MainActivity extends Activity {
     }
 
     public void changeScreen(int state) {
+        if (state == STATE_MENU) libraryMore = false;
         int prevState = currentScreenState;
         // 🚀 [경로 추적 엔진] 화면이 바뀌기 직전에, 내가 어디서 출발했는지 정확하게 백미러에 기록합니다!
         if (state == STATE_PLAYER) {
@@ -7830,6 +7832,11 @@ public class MainActivity extends Activity {
 
     // 💡 2. 라이브러리 메인 라우터 (자체 스캔 버튼 적용)
     // 💡 기존 코드 수정
+    /** Music library rows: core entries on the main page, the rarely used ones behind "More". */
+    private void addLibraryRow(View row, boolean rare) {
+        if (rare == libraryMore) containerBrowserItems.addView(row);
+    }
+
     private void buildFileBrowserUI() {
         View statusBar = findViewById(R.id.layout_status_bar);
         if (statusBar != null)
@@ -7854,7 +7861,7 @@ public class MainActivity extends Activity {
 
             // 🎵 [뮤직 라이브러리 모드]
             if (!isAudiobookLibraryMode) {
-                tvBrowserPath.setText(t("Library") + ": " + t("Music"));
+                tvBrowserPath.setText(t("Library") + ": " + (libraryMore ? t("More") : t("Music")));
 
                 View btnCoverFlow = createListButtonWithIcon("\uE3B6", t("Cover Flow"), 0, 0xFF5B5F97, null);
 
@@ -7921,7 +7928,7 @@ public class MainActivity extends Activity {
                         }, 150);
                     }
                 });
-                containerBrowserItems.addView(btnCoverFlow);
+                addLibraryRow(btnCoverFlow, true);
                 View btnAll = createListButtonWithIcon("\uE03D", t("All Songs"), 0, 0xFF2E8B85, libCount("songs"));
                 btnAll.setOnClickListener(v -> {
                     clickFeedback();
@@ -7929,7 +7936,7 @@ public class MainActivity extends Activity {
                     virtualQueryType = "ALL";
                     buildVirtualSongs();
                 });
-                containerBrowserItems.addView(btnAll);
+                addLibraryRow(btnAll, false);
                 View btnShuffleAll = createListButtonWithIcon("", t("Shuffle All"), 0, 0xFF4E8F5A, null);
                 btnShuffleAll.setOnClickListener(v -> {
                     clickFeedback();
@@ -7945,7 +7952,7 @@ public class MainActivity extends Activity {
                     com.themoon.y1.managers.AudioPlayerManager.getInstance().playTrackList(all, 0);
                     changeScreen(STATE_PLAYER);
                 });
-                containerBrowserItems.addView(btnShuffleAll);
+                addLibraryRow(btnShuffleAll, false);
                 View btnM3uPlaylist = createListButtonWithIcon("\uE05F", t("Playlists"), 0, 0xFF8A5A9E, null);
                 btnM3uPlaylist.setOnClickListener(v -> {
                     clickFeedback();
@@ -7954,7 +7961,7 @@ public class MainActivity extends Activity {
                     currentBrowserMode = BROWSER_PLAYLISTS;
                     buildM3uPlaylistUI();
                 });
-                containerBrowserItems.addView(btnM3uPlaylist); // 🚀 [핵심 복구 완료] 만든 버튼을 라이브러리 화면 패널에 단단히 조립합니다!
+                addLibraryRow(btnM3uPlaylist, false); // 🚀 [핵심 복구 완료] 만든 버튼을 라이브러리 화면 패널에 단단히 조립합니다!
                 // Button btnFolder = createListButton("📁 " + t("Folders"));
                 View btnFolder = createListButtonWithIcon("\uE2C7", t("Folders"), 0, 0xFF3F7FA0, null);
                 btnFolder.setOnClickListener(v -> {
@@ -7963,7 +7970,7 @@ public class MainActivity extends Activity {
                     currentFolder = rootFolder;
                     buildFileBrowserUI();
                 });
-                containerBrowserItems.addView(btnFolder);
+                addLibraryRow(btnFolder, true);
 
                 // =========================================================
                 // 🚀 [메인 메뉴 통합] 가수 -> 앨범 -> 노래 3단 콤보 전용 버튼!
@@ -7977,7 +7984,7 @@ public class MainActivity extends Activity {
                     lastBrowserFocusText = t("Artists"); // 🚀 [포커스 복구 엔진] 뒤로 돌아왔을 때 정확히 이 버튼에 록온!
                     buildVirtualCategories("ARTIST");
                 });
-                containerBrowserItems.addView(btnArtist);
+                addLibraryRow(btnArtist, false);
 
                 // Button btnAlbum = createListButton("💿 " + t("Albums"));
                 View btnAlbum = createListButtonWithIcon("\uE019", t("Albums"), 0, 0xFF9E4F6B, libCount("albums"));
@@ -7987,7 +7994,7 @@ public class MainActivity extends Activity {
                     virtualQueryValue = "";
                     buildVirtualCategories("ALBUM");
                 });
-                containerBrowserItems.addView(btnAlbum);
+                addLibraryRow(btnAlbum, false);
 
                 View btnYear = createListButtonWithIcon("\uE916", t("Years"), 0, 0xFF8C7A3E, libCount("years"));
                 btnYear.setOnClickListener(v -> {
@@ -7996,7 +8003,7 @@ public class MainActivity extends Activity {
                     virtualQueryValue = "";
                     buildVirtualCategories("YEAR");
                 });
-                containerBrowserItems.addView(btnYear);
+                addLibraryRow(btnYear, true);
 
                 View btnGenre = createListButtonWithIcon("\uE030", t("Genres"), 0, 0xFF5A63B0, libCount("genres"));
                 btnGenre.setOnClickListener(v -> {
@@ -8005,7 +8012,7 @@ public class MainActivity extends Activity {
                     virtualQueryValue = "";
                     buildVirtualCategories("GENRE");
                 });
-                containerBrowserItems.addView(btnGenre);
+                addLibraryRow(btnGenre, true);
                 // Button btnAll = createListButton("🎵 " + t("All Songs"));
 
 
@@ -8017,7 +8024,7 @@ public class MainActivity extends Activity {
                     virtualQueryType = "RECENT";
                     buildVirtualSongs();
                 });
-                containerBrowserItems.addView(btnRecent);
+                addLibraryRow(btnRecent, false);
                 // 🚀 [팟캐스트 스튜디오 진입 스위치]
                 View btnPodcast = createListButtonWithIcon("\uE03E", t("Podcasts")); // 🎙️ 라디오/팟캐스트 아이콘
                 btnPodcast.setOnClickListener(v -> {
@@ -8030,7 +8037,7 @@ public class MainActivity extends Activity {
                     currentBrowserMode = BROWSER_PODCAST_CHANNELS;
                     buildPodcastChannelsUI(); // 대망의 채널 리스트 팝업!
                 });
-                containerBrowserItems.addView(btnPodcast);
+                addLibraryRow(btnPodcast, true);
 
                 // =======================================================
                 // 🚀 [신규 장착] 메인 메뉴/라이브러리 직속 비디오 브라우저 숏컷!
@@ -8046,7 +8053,7 @@ public class MainActivity extends Activity {
                     if (!currentFolder.exists()) currentFolder.mkdirs();
                     buildFileBrowserUI(); // 📁 폴더 탐색기 엔진 가동!
                 });
-                containerBrowserItems.addView(btnVideoBrowser);
+                addLibraryRow(btnVideoBrowser, true);
 
                 View btnFav = createListButtonWithIcon("\uE87D", t("My Favorites"));
 
@@ -8056,7 +8063,7 @@ public class MainActivity extends Activity {
                     currentBrowserMode = BROWSER_FAVORITES;
                     buildVirtualSongsForFavorites();
                 });
-                containerBrowserItems.addView(btnFav);
+                addLibraryRow(btnFav, true);
 
                 // 🎮 [몰래 숨겨놓은 게임 버튼 부활!]
                 View btnGame = createListButtonWithIcon("\uE338", t("Game"));
@@ -8065,7 +8072,7 @@ public class MainActivity extends Activity {
                     currentBrowserMode = BROWSER_GAMES;
                     buildGameListUI();
                 });
-                containerBrowserItems.addView(btnGame);
+                addLibraryRow(btnGame, true);
 
                 // 🎧 오디오북 모드로 넘어가기 버튼
                 // Button btnAudiobook = createListButton("🎧 " + t("Switch to Audiobooks"));
@@ -8076,7 +8083,16 @@ public class MainActivity extends Activity {
                     isAudiobookLibraryMode = true;
                     buildFileBrowserUI();
                 });
-                containerBrowserItems.addView(btnAudiobook);
+                addLibraryRow(btnAudiobook, true);
+                if (!libraryMore) { // the "More" row closes the main page
+                    View btnMore = createListButtonWithIcon("", t("More"), 0, 0xFF555555, null);
+                    btnMore.setOnClickListener(v -> {
+                        clickFeedback();
+                        libraryMore = true;
+                        buildFileBrowserUI();
+                    });
+                    containerBrowserItems.addView(btnMore);
+                }
             }
             // 📚 [오디오북 라이브러리 모드]
             else {
@@ -12512,7 +12528,10 @@ public class MainActivity extends Activity {
                         }
                     } else {
                         // 💡 [버그 완벽 수정] 내가 방금 어떤 방에서 나왔는지 텍스트를 정확히 기억(lastBrowserFocusText)해 둡니다!
-                        if (currentBrowserMode == BROWSER_ROOT) {
+                        if (currentBrowserMode == BROWSER_ROOT && libraryMore && !isAudiobookLibraryMode) {
+                            libraryMore = false; // back from "More" to the main library list
+                            buildFileBrowserUI();
+                        } else if (currentBrowserMode == BROWSER_ROOT) {
                             changeScreen(STATE_MENU);
                         } else if (currentBrowserMode == BROWSER_COVER_FLOW) {
                             // 🚀 [지능형 다이렉트 퇴근 센서 장착]
