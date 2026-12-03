@@ -111,9 +111,12 @@ public class SongListAdapter extends BaseAdapter {
             }
         }
 
-        // 🚀 UI 그리기 (계산된 텍스트와 색상을 여기서 한 번에 입힙니다)
+        // Sonora-style rows: cover + title + muted artist (plain music lists only)
+        final boolean rich = MainActivity.instance.currentBrowserMode != 14 && !MainActivity.instance.isAudiobookLibraryMode;
+        final String subtitle = song.artist == null ? "" : song.artist;
+        if (convertView != null && rich != isRich(convertView)) convertView = null; // never recycle a row of the other shape
         if (convertView == null) {
-            btn = MainActivity.instance.createListButtonWithIcon(iconCode, displayTitle, customColor);
+            btn = MainActivity.instance.createListButtonWithIcon(iconCode, displayTitle, customColor, rich ? 0xFF2A2A2A : 0, rich ? subtitle : null);
             btn.setLayoutParams(new android.widget.AbsListView.LayoutParams(android.widget.AbsListView.LayoutParams.MATCH_PARENT, android.widget.AbsListView.LayoutParams.WRAP_CONTENT));
         } else {
             btn = convertView;
@@ -121,9 +124,10 @@ public class SongListAdapter extends BaseAdapter {
                 android.widget.LinearLayout layout = (android.widget.LinearLayout) btn;
                 if (layout.getChildCount() > 1) {
                     android.widget.TextView tvIcon = (android.widget.TextView) layout.getChildAt(0);
-                    android.widget.TextView tvText = (android.widget.TextView) layout.getChildAt(1);
+                    android.widget.TextView tvText = rowText(layout);
                     tvIcon.setText(iconCode);
                     tvText.setText(displayTitle);
+                    if (rich) ((android.widget.TextView) ((android.widget.LinearLayout) layout.getChildAt(1)).getChildAt(1)).setText(subtitle);
                     int applyColor = (customColor != 0) ? customColor : com.themoon.y1.ThemeManager.getTextColorPrimary();
                     if (!btn.hasFocus()) { tvIcon.setTextColor(applyColor); tvText.setTextColor(applyColor); }
                 }
@@ -131,7 +135,7 @@ public class SongListAdapter extends BaseAdapter {
         }
 
         // Fork: playlist songs show their album cover in place of the note icon
-        if (MainActivity.instance.currentBrowserMode == 7 && btn instanceof android.widget.LinearLayout
+        if (rich && btn instanceof android.widget.LinearLayout
                 && song.album != null && !song.album.isEmpty() && !"M3U Playlist".equals(song.album)) {
             android.widget.TextView tvIcon = (android.widget.TextView) ((android.widget.LinearLayout) btn).getChildAt(0);
             float dd = MainActivity.instance.getResources().getDisplayMetrics().density;
@@ -302,6 +306,17 @@ public class SongListAdapter extends BaseAdapter {
         return btn;
     }
 
+    private static boolean isRich(View v) {
+        return v instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) v).getChildCount() > 1
+                && ((android.widget.LinearLayout) v).getChildAt(1) instanceof android.widget.LinearLayout;
+    }
+
+    /** The title TextView: child 1, or the first line inside the text box of a row with a subtitle. */
+    private static android.widget.TextView rowText(android.widget.LinearLayout row) {
+        View c = row.getChildAt(1);
+        return (android.widget.TextView) (c instanceof android.widget.LinearLayout ? ((android.widget.LinearLayout) c).getChildAt(0) : c);
+    }
+
     // 🚀 [신규] 배경(Progress)과 포커스를 100% 동시 제어하는 무적의 하이브리드 리스너!
     private void applyDefaultFocusListener(final android.view.View btn, final String title, final int customColor, final int pos, final int dur) {
         final int normalColor = (customColor != 0) ? customColor : com.themoon.y1.ThemeManager.getTextColorPrimary();
@@ -317,7 +332,7 @@ public class SongListAdapter extends BaseAdapter {
                         android.widget.LinearLayout row = (android.widget.LinearLayout) v;
                         if (row.getChildCount() > 1) {
                             ((android.widget.TextView) row.getChildAt(0)).setTextColor(com.themoon.y1.ThemeManager.getListButtonFocusedTextColor());
-                            android.widget.TextView tvText = (android.widget.TextView) row.getChildAt(1);
+                            android.widget.TextView tvText = rowText(row);
                             tvText.setTextColor(com.themoon.y1.ThemeManager.getListButtonFocusedTextColor());
                             tvText.setSelected(true); // 🚀 텍스트 흐르기 가동!
                         }
@@ -340,7 +355,7 @@ public class SongListAdapter extends BaseAdapter {
                         android.widget.LinearLayout row = (android.widget.LinearLayout) v;
                         if (row.getChildCount() > 1) {
                             ((android.widget.TextView) row.getChildAt(0)).setTextColor(normalColor);
-                            android.widget.TextView tvText = (android.widget.TextView) row.getChildAt(1);
+                            android.widget.TextView tvText = rowText(row);
                             tvText.setTextColor(normalColor);
                             tvText.setSelected(false); // 🚀 텍스트 흐르기 정지!
                         }
